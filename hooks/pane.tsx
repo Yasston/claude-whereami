@@ -24,12 +24,12 @@ export type KeepWarm = { state: KeepWarmState; turn: (isOn: boolean) => Promise<
 export type Fold = { open: ReadonlySet<string>; toggle: (title: string) => Promise<unknown> }
 
 /** The place in two rows, white on its color's ground: the band's left, the pane's head (smaller). */
-export const placeRows = ({ Box, Text }: Ui, p: Place, size?: 'footnote') => {
+export const placeRows = ({ Box, Text }: Ui, p: Place) => {
   const [where, machine] = labelRows(p)
   return (
     <Box flexDirection="column">
-      <Text color={WHITE} weight="semibold" size={size}>{where}</Text>
-      <Text color={WHITE} weight="semibold" size={size}>{machine}</Text>
+      <Text color={WHITE} weight="semibold">{where}</Text>
+      <Text color={WHITE} weight="semibold">{machine}</Text>
     </Box>
   )
 }
