@@ -10,9 +10,9 @@ The desktop app and the CLI both run 0.6.0. The app uses the copy synced from th
 account, which takes up `main` by itself; the CLI's own install was updated with
 `claude plugin marketplace update whereami`, then `claude plugin update whereami@whereami`.
 
-Draft #8 (branch `whereami/remote-control`, 0.7.0) adds Remote Control on or off to the band,
-the status line and `/whereami` in local sessions. `./check.sh` passes in a cloud session
-(16 tests). Not merged: it waits on the person.
+#8 (0.7.0, merged) adds Remote Control on or off to the band, the status line and `/whereami`
+in local sessions. `./check.sh` passes in a cloud session (16 tests). A project's thread pane
+draws the band for a Remote Control thread, never for a cloud one (the app sends no render).
 
 ## Next
 
