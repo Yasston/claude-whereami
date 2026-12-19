@@ -55,6 +55,17 @@ None.
   show me, under plugins, the skills used (and their consumption if possible...)". No button to
   turn a plugin off: Claude advised against it (turning one off leaves it loaded until the
   session restarts, and a cloud container loses the setting)
+- **Q-16 (2026-12-19) cache-tax comes from Yassine's own copy, which warns of each release.** "I
+  changed my mind slightly. For the claude-tax plugin if its licence allows, put it in a public
+  repo on Yasston, and I'll add it from there. If you could make sure to also put in place
+  something to raise me a warning whenever the main project has an important release/update, so
+  I would manually pull from it, that would be great. Otherwise, maybe put in place an automation
+  to pull automatically a new version after 15 days". Picked "Warn me, I merge" (a pull request
+  per upstream release; nothing merges by itself) over "Also merge itself after 15 days". Asked
+  "I don't want something costing money": the check runs on GitHub Actions, free for a public
+  repository. Guard: "For the config, put it as 'cache-tax guard default' please" (cache-tax's
+  own default, nothing to set). Yassine forked it (Yasston/cache-tax); WhereAmI's marketplace
+  lists the fork (Claude's choice: one marketplace for both).
 - **Q-15 (2026-12-19) Folding sections, a smaller band, one blue.** "OK, then no need for the 'x'
   but: make the Plugins block collapsible, and make sure it only shows plugins that are loaded in
   this session. For the band on the side pane, make the font of the hint smaller, and put it next
