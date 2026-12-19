@@ -93,6 +93,90 @@ const startClaude = async (
   return { text: `${text}\n\nSend Claude any message (such as: go) and it starts.`, context: [steps] }
 }
 
+const COMMANDS = ['whereami', 'go-local', 'go-cloud'] as const
+type Command = (typeof COMMANDS)[number]
+const isCommand = (value: unknown): value is Command =>
+  COMMANDS.some(command => command === value)
+
+// The tool Claude calls in a project thread when a /command reaches it as a
+// message, which never runs as a command (every message typed in a cloud thread).
+const COMMAND_TOOL = 'mcp__whereami__command'
+
+const THREAD_COMMANDS =
+  'WhereAmI: in this project thread, a message from the person that is only ' +
+  `${COMMANDS.map(command => `/${command}`).join(', ')} is a WhereAmI command that ` +
+  `did not run. Call the ${COMMAND_TOOL} tool with it (load it with ToolSearch if ` +
+  'it is deferred), then follow its answer.'
+
+// What a command says to the person, and the steps it leaves Claude, if any.
+type Answer = { text: string; steps?: string }
+
+const answerCommand = async (
+  $: EngineInterface,
+  command: Command,
+  root: string,
+  workspaces: string,
+): Promise<Answer> => {
+  const p = await getPlace($)
+  if (command === 'whereami') {
+    const id = p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`
+    return { text: `${label(p)}${id}` }
+  }
+  if (command === 'go-local' && !p.isCloud) {
+    return { text: `Nothing to move: this session already runs on ${p.machine}.` }
+  }
+  if (command === 'go-cloud' && p.isCloud) {
+    return { text: `Nothing to move: this session already runs in a cloud container (${p.machine}).` }
+  }
+  const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
+  if (command === 'go-cloud') {
+    if (repo === null) {
+      return {
+        text:
+          'This session\'s folder has no git repository with a remote, so a cloud ' +
+          'session can\'t start from its branch.',
+      }
+    }
+    const text = [
+      `Moving this session to the cloud (${repo.slug}). Claude commits the work in progress, then:`,
+      '- in the desktop app, it uses Continue in cloud: you confirm, the cloud session',
+      '  starts from a summary of this conversation, and this one is archived;',
+      '- anywhere else, it pushes the branch and gives you one line to paste in a',
+      '  terminal, which starts a cloud session from a hand-over; this one stays.',
+    ].join('\n')
+    return { text, steps: GO_CLOUD_STEPS }
+  }
+  if (repo === null) {
+    return {
+      text:
+        'This session has no GitHub repository, so it can\'t be resumed elsewhere ' +
+        'with its branch. In a terminal on your machine, run: claude --teleport',
+    }
+  }
+  const folder = localFolder(repo, root, workspaces)
+  const line = goLocalCommand(repo, folder, p.sessionId)
+  if (line === null) {
+    return {
+      text:
+        `The local folder set for ${repo.slug} ("${folder}") holds characters ` +
+        'a shell would misread; fix it in the plugin\'s settings (whereami → Local checkouts).',
+    }
+  }
+  const text = [
+    `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
+    '1. Claude commits and pushes the work in progress.',
+    '2. Then, in a terminal on your machine, paste:',
+    '',
+    `    ${line}`,
+    '',
+    'It clones the repository first if the folder has none, checks out this session\'s',
+    'branch and brings the whole conversation along. The cloud copy stays as it was:',
+    'new work happens on your machine. Run /remote-control there to keep steering',
+    'it from your phone.',
+  ].join('\n')
+  return { text, steps: GO_LOCAL_STEPS }
+}
+
 export const register: Register = (on, options) => {
   const root = typeof options.workspaceRoot === 'string' && options.workspaceRoot !== ''
     ? options.workspaceRoot
@@ -112,18 +196,33 @@ export const register: Register = (on, options) => {
       name: 'go-cloud',
       description: 'Move this local session to the cloud: commit the work, then continue it there',
     })
+    await $.tool.register({
+      name: 'command',
+      description:
+        'Runs a WhereAmI command (whereami, go-local or go-cloud) for a project thread, ' +
+        'where a typed slash command does not run: answers what to tell the person, ' +
+        'and the steps to take, if any.',
+      inputSchema: {
+        type: 'object',
+        properties: { command: { type: 'string', enum: [...COMMANDS] } },
+        required: ['command'],
+      },
+      isReadOnly: true,
+      searchHint: 'whereami go-local go-cloud command',
+    })
     $.ui.status(label(p))
     return next(e)
   })
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    const isThread = e.tools.some(isRenameThread)
-    if (!isThread || !(await getPlace($)).isCloud) return composed
+    if (!e.tools.some(isRenameThread)) return composed
+    const isCloud = (await getPlace($)).isCloud
     return {
       sections: [
         ...composed.sections,
-        { id: 'whereami:mark-title', text: MARK_TITLE, scope: 'session' },
+        { id: 'whereami:thread-commands', text: THREAD_COMMANDS, scope: 'session' },
+        ...(isCloud ? [{ id: 'whereami:mark-title', text: MARK_TITLE, scope: 'session' } as const] : []),
       ],
     }
   })
@@ -137,70 +236,25 @@ export const register: Register = (on, options) => {
     return next(marked)
   })
 
-  on('command.run', { command: 'whereami' }, async $ => {
-    const p = await getPlace($)
-    const id = p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`
-    return { text: `${label(p)}${id}` }
-  })
+  // The three commands answer the same whether typed in a session (command.run)
+  // or relayed from a project thread, where nothing runs as a command and
+  // Claude asks the tool below instead.
+  for (const command of COMMANDS) {
+    on('command.run', { command }, async $ => {
+      const answer = await answerCommand($, command, root, workspaces)
+      return answer.steps === undefined
+        ? { text: answer.text }
+        : startClaude($, command, answer.text, answer.steps)
+    })
+  }
 
-  on('command.run', { command: 'go-local' }, async $ => {
-    const p = await getPlace($)
-    if (!p.isCloud) {
-      return { text: `Nothing to move: this session already runs on ${p.machine}.` }
-    }
-    const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
-    if (repo === null) {
-      return {
-        text:
-          'This session has no GitHub repository, so it can\'t be resumed elsewhere ' +
-          'with its branch. In a terminal on your machine, run: claude --teleport',
-      }
-    }
-    const folder = localFolder(repo, root, workspaces)
-    const command = goLocalCommand(repo, folder, p.sessionId)
-    if (command === null) {
-      return {
-        text:
-          `The local folder set for ${repo.slug} ("${folder}") holds characters ` +
-          'a shell would misread; fix it in the plugin\'s settings (whereami → Local checkouts).',
-      }
-    }
-    const text = [
-      `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
-      '1. Claude commits and pushes the work in progress.',
-      '2. Then, in a terminal on your machine, paste:',
-      '',
-      `    ${command}`,
-      '',
-      'It clones the repository first if the folder has none, checks out this session\'s',
-      'branch and brings the whole conversation along. The cloud copy stays as it was:',
-      'new work happens on your machine. Run /remote-control there to keep steering',
-      'it from your phone.',
-    ].join('\n')
-    return startClaude($, 'go-local', text, GO_LOCAL_STEPS)
-  })
-
-  on('command.run', { command: 'go-cloud' }, async $ => {
-    const p = await getPlace($)
-    if (p.isCloud) {
-      return { text: `Nothing to move: this session already runs in a cloud container (${p.machine}).` }
-    }
-    const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
-    if (repo === null) {
-      return {
-        text:
-          'This session\'s folder has no git repository with a remote, so a cloud ' +
-          'session can\'t start from its branch.',
-      }
-    }
-    const text = [
-      `Moving this session to the cloud (${repo.slug}). Claude commits the work in progress, then:`,
-      '- in the desktop app, it uses Continue in cloud: you confirm, the cloud session',
-      '  starts from a summary of this conversation, and this one is archived;',
-      '- anywhere else, it pushes the branch and gives you one line to paste in a',
-      '  terminal, which starts a cloud session from a hand-over; this one stays.',
-    ].join('\n')
-    return startClaude($, 'go-cloud', text, GO_CLOUD_STEPS)
+  on('tool.run', { tool: COMMAND_TOOL }, async ($, e) => {
+    const command: unknown = (e as { command?: unknown }).command
+    if (!isCommand(command)) return { deny: `command must be one of ${COMMANDS.join(', ')}` }
+    const answer = await answerCommand($, command, root, workspaces)
+    const reply = `Reply to the person with this, as it is:\n\n${answer.text}`
+    // A registered tool's result is text (Claude Code 2.1.353 refuses an object).
+    return { result: answer.steps === undefined ? reply : `${reply}\n\nThen do these steps:\n${answer.steps}` }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

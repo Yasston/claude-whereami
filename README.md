@@ -14,6 +14,11 @@ thread list and the thread's header show it in any app, the desktop app included
 Claude to rename the thread once, keeping its title, and puts the mark in front of every title
 the thread is given. Threads on your machine keep their titles as they are.
 
+A slash command sent to a project thread as a message, as every message typed in a cloud thread
+is, never runs as a command. In any project thread, WhereAmI tells Claude that a message which is
+only `/whereami`, `/go-local` or `/go-cloud` is one of its commands: Claude asks the mod for the
+command's answer, through the mod's `command` tool, replies with it, and takes its steps.
+
 ## Moving a cloud session back to your machine
 
 Started a session in the cloud by mistake? Type **`/go-local`** in it. Claude commits and
