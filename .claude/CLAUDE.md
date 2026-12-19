@@ -15,6 +15,7 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
 - `hooks/pane.tsx`: the place's rows (band and pane) and the pane's fact sections
 - `hooks/warm.ts`: the keep-warm: when a beat is due, and the fork that renews the cache
 - `hooks/register.tsx`: the hooks: commands, band, pane, strip, status line, thread titles
+- `types/index.d.ts`: the contract of what the mod keeps in `$.state` (the pane's open sections)
 - `tests/*.test.ts(x)`: run by `claude plugin test`
 - Cloud or not comes from `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_SESSION_ID`: the
   engine has no API for it

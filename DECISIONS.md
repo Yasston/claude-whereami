@@ -60,3 +60,12 @@ What the person decided, with their own words where they gave them. Newest last.
   show me, under plugins, the skills used (and their consumption if possible...)". No button to
   turn a plugin off: Claude advised against it (turning one off leaves it loaded until the
   session restarts, and a cloud container loses the setting)
+- **Q-15 (2026-12-19) Folding sections, a smaller band, one blue.** "OK, then no need for the 'x'
+  but: make the Plugins block collapsible, and make sure it only shows plugins that are loaded in
+  this session. For the band on the side pane, make the font of the hint smaller, and put it next
+  to the Location, it should fit in a smaller band. Create a collapsible menu also and name it
+  'Storage footprint' for the part where we list the storage consumption of the project (make
+  sure also it really is the size used by everything in the current project)." The links and
+  bars: "fix the colors of these, choose a non-confusing unique color that wouldn't change
+  between cloud or local threads/sessions" (this replaces Q-10's link "in the same color").
+  Blue chosen by Claude; folding sections start closed (Claude's choice)

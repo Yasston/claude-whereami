@@ -15,10 +15,11 @@ status line shows the place and Remote Control, and `/whereami` prints all of it
 
 ## The pane and the strip, in the desktop app
 
-Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
-place and the band's hint (the command that moves the session), white on the place's color as
-on the band, then the session's link in the same color. Under the reply box, a thin, half-transparent
-strip takes the same color: amber in the cloud, green on your machine. The pane asks for 24
+Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: a
+small band with the place and, beside it in smaller type, the band's hint (the command that moves
+the session), white on the place's color; then the session's link. Under the reply box, a thin,
+half-transparent strip takes the place's color: amber in the cloud, green on your machine. The
+pane's links and level bars are one blue wherever the session runs (red from 90 %). The pane asks for 24
 columns, the narrowest Claude Code docks a pane, and the **Pane width** setting (in the plugin's
 settings) asks for more. The desktop app keeps a width you dragged the pane to, and goes no
 narrower than its own minimum (30 columns in a project thread).
@@ -35,16 +36,20 @@ nothing to show:
   send again; and the keep-warm, where it is on
 - **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
   prompts and, in a cloud session, the wakes claude.ai holds for it
-- **Plugins:** each plugin you added, with the tokens it puts in the context: its skills'
+- **Plugins** (folds; closed, it shows how many and their total): each plugin you added that
+  this session loaded, with the tokens it puts in the context: its skills'
   descriptions, its loaded tools' definitions, and its tools' calls and results so far (Claude
   Code's own count, as `/context` makes it, estimated locally). Under each plugin, the skills
   Claude used in the session, each with an estimate of the tokens its text added (about four
   characters a token)
-- **On disk:** the repository's folder, and Claude's own files for the project (its transcripts)
+- **Storage footprint** (folds; closed, it shows the total): the repository's folder, and what
+  Claude keeps for the project, every session of it: the conversations (with subagents' and
+  saved tool output), the checkpoints of files Claude edited, the uploads, and the temporary
+  folders
 - **Container,** in the cloud: the disk used and left, and how long the container has run
 
-It reads the quick facts every half minute and after each turn, and the pull request, the disk
-and the plugins every two minutes, only while the desktop app draws.
+It reads the quick facts every half minute and after each turn, and the pull request, the
+storage and the plugins every two minutes, only while the desktop app draws.
 
 A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
 draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a
