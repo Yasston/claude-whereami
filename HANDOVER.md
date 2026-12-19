@@ -2,26 +2,23 @@
 
 ## Where it stands
 
-`main` holds 0.4.0, the version installed on the laptop (it still has the Where am I pane).
-Four stacked draft PRs wait, to merge in this order:
+`main` holds 0.6.0: #1 to #4 are merged (the validator's warnings cleared and `check.sh` added;
+the Where am I pane removed; `/go-cloud`, with `/go-local` and `/go-cloud` trying to start Claude
+at once; these notes). `./check.sh` passes on Claude Code 2.1.353 (14 tests).
 
-1. #1 Clear the validator's warnings, and add `check.sh`: nothing users see
-2. #2 Remove the Where am I pane (0.5.0)
-3. #3 Add `/go-cloud`; `/go-local` and `/go-cloud` try to start Claude at once (0.6.0)
-4. #4 These notes
-
-All pass `./check.sh` on Claude Code 2.1.353 (14 tests).
+An installed copy runs 0.6.0 only once updated: `claude plugin marketplace update whereami`, then
+`claude plugin update whereami@whereami`, then a restart. A restart alone doesn't refresh this
+marketplace.
 
 ## Next
 
-1. The person tries #3 in the desktop app (steps at the end of #3): the band, no pane,
+1. The person tries 0.6.0 in the desktop app: the band and its `/go-cloud` hint, no pane,
    `/go-cloud` through Continue in cloud, and whether Claude starts by itself
-2. Merge #1 to #4 in order, then update the installed plugin to 0.6.0
-3. Follow anthropics/claude-code#118676; once fixed, the "send any message" fallback can go
+2. Follow anthropics/claude-code#118676; once fixed, the "send any message" fallback can go
 
 ## Not done or not verified
 
-- `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since #3: not run yet
+- `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since 0.6.0: not run yet
 - No formatter or linter in `check.sh`: adding one is a new dependency, to ask first
 - No plugin icon: only Anthropic's plugin directory asks for one
 
