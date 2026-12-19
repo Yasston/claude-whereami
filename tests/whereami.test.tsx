@@ -1,4 +1,4 @@
-import type { AgentInfo, CommandRunResult } from 'claude-code'
+import type { AgentInfo, CommandRunResult, SessionContextBreakdown } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
@@ -328,15 +328,28 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
   }))
   on('session.info', () => ({ value: { transcriptPath: '/c/projects/-w-app/s.jsonl' } }))
   on('session.model', () => ({ value: 'claude-opus-5-5' }))
-  on('session.usage', () => ({
+  // Only what the plugins block reads of a breakdown.
+  const breakdown = {
+    skills: { skillFrontmatter: [{ name: 'finance:audit', source: 'plugin', pluginName: 'finance', tokens: 1355 }] },
+    mcpTools: [],
+  } as unknown as SessionContextBreakdown
+  on('session.usage', (_, e) => ({
     value: {
       startedAt: now - 72 * 60_000,
-      context: { tokens: 210_000, window: 1_000_000, percent: 21 },
+      context: { tokens: 210_000, window: 1_000_000, percent: 21, breakdown: e.breakdown === undefined ? undefined : breakdown },
       rateLimits: [
         { kind: 'five_hour', percentUsed: 10, resetsAt: '2026-12-19T14:00:00Z' },
         { kind: 'seven_day', percentUsed: 92, resetsAt: '2026-12-21T00:00:00Z' },
       ],
       cost: { usd: 15.566 },
+    },
+  }))
+  on('state.get', (_, e) => ({
+    value: {
+      version: 1,
+      value: e.plugin === 'engine' && e.key === 'plugins'
+        ? [{ name: 'finance', scope: 'synced', state: 'enabled' }, { name: 'cc-plugin-verbs', scope: 'builtin', state: 'enabled' }]
+        : undefined,
     },
   }))
   on('agent.list', () => ({
@@ -380,9 +393,11 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
     'Reminder: Check the deploy again · in 12 min',
     'Repository 1.4 MB', "Claude's files 10 MB",
     '8.8 GB used · 60 GB left', 'Up 42 min',
+    'finance · 1.4k',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /cc-plugin-verbs/ })).toBeUndefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#b45309')
   expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')

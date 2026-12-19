@@ -18,9 +18,29 @@ status line shows the place and Remote Control, and `/whereami` prints all of it
 Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
 place on its color, the session's link in the same color, and a **Go local** or **Go cloud**
 button that puts the command in the reply box. Under the reply box, a thin, half-transparent
-strip takes the same color: amber in the cloud, green on your machine. The pane opens 24
-columns wide, the narrowest Claude Code docks a pane; the **Pane width** setting (in the plugin's
-settings) opens it wider. A width you drag it to wins.
+strip takes the same color: amber in the cloud, green on your machine. The pane asks for 24
+columns, the narrowest Claude Code docks a pane, and the **Pane width** setting (in the plugin's
+settings) asks for more. The desktop app keeps a width you dragged the pane to, and goes no
+narrower than its own minimum (30 columns in a project thread).
+
+Under the button, the pane shows what it can read of the session, and leaves out a section with
+nothing to show:
+
+- **Git:** the branch, how many files changed, whether it is pushed, and its pull request with
+  its checks (through `gh`, where it is installed and signed in)
+- **Context:** how full the context window is, the model and the effort
+- **Usage limits:** the 5-hour and weekly limits, with when each resets
+- **Session:** its cost so far (Claude Code's estimate) and how long it has run
+- **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
+  prompts and, in a cloud session, the wakes claude.ai holds for it
+- **Plugins:** each plugin you added, with the tokens it puts in the context: its skills'
+  descriptions, its loaded tools' definitions, and its tools' calls and results so far (Claude
+  Code's own count, as `/context` makes it, estimated locally)
+- **On disk:** the repository's folder, and Claude's own files for the project (its transcripts)
+- **Container,** in the cloud: the disk used and left, and how long the container has run
+
+It reads the quick facts every half minute and after each turn, and the pull request, the disk
+and the plugins every two minutes, only while the desktop app draws.
 
 A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
 draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a

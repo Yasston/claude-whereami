@@ -58,9 +58,9 @@ export const modelName = (id: string): string => {
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}${minor === undefined ? '' : `.${minor}`}`
 }
 
-/** A context window's size in tokens: "1M", "200k". */
+/** A count of tokens: "785", "1.4k", "200k", "1M". */
 export const tokens = (n: number): string =>
-  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : `${Math.round(n / 1000)}k`
+  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${+(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${n}`
 
 const LIMITS: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', spend_limit: 'Spend' }
 
@@ -85,6 +85,44 @@ export const prLine = (pr: Pr): string => {
     pending > 0 ? `${pending} running` : '',
   ].filter(part => part !== '')
   return `#${pr.number} ${pr.state} · ${parts.length === 0 ? 'no checks' : parts.join(', ')}`
+}
+
+/** A loaded plugin and the tokens it puts in the context. */
+export type PluginUse = { name: string; state: string; tokens: number }
+
+/** What a context breakdown itemizes, as far as plugins go (`$.session.usage({ breakdown })`). */
+export type PluginBreakdown = {
+  skills?: { skillFrontmatter: readonly { pluginName?: string; tokens: number }[] }
+  mcpTools: readonly { name: string; serverName: string; tokens: number; isLoaded: boolean }[]
+  messageBreakdown?: { toolCallsByType: readonly { name: string; callTokens: number; resultTokens: number }[] }
+}
+
+/**
+ * Each plugin the person added (not Claude Code's built-in ones), with the tokens
+ * it puts in the context: its skills' listing, its loaded tools' definitions, and
+ * its tools' calls and results so far. A plugin's MCP server is named after it
+ * (`plugin:<name>:<server>`, or the plugin's own name for a mod's tools).
+ */
+export const pluginUses = (
+  plugins: readonly { name: string; scope: string; state: string }[],
+  b: PluginBreakdown,
+): PluginUse[] => {
+  const owner = (server: string): string => (server.startsWith('plugin:') ? server.split(':')[1] ?? server : server)
+  const serverOf = new Map(b.mcpTools.map(tool => [tool.name, tool.serverName]))
+  const sum = new Map<string, number>()
+  const add = (name: string | undefined, n: number) => {
+    if (name !== undefined) sum.set(name, (sum.get(name) ?? 0) + n)
+  }
+  for (const skill of b.skills?.skillFrontmatter ?? []) add(skill.pluginName, skill.tokens)
+  for (const tool of b.mcpTools) if (tool.isLoaded) add(owner(tool.serverName), tool.tokens)
+  for (const call of b.messageBreakdown?.toolCallsByType ?? []) {
+    const server = serverOf.get(call.name)
+    add(server === undefined ? undefined : owner(server), call.callTokens + call.resultTokens)
+  }
+  return plugins
+    .filter(plugin => plugin.scope !== 'builtin' && plugin.state !== 'disabled')
+    .map(plugin => ({ name: plugin.name, state: plugin.state, tokens: sum.get(plugin.name) ?? 0 }))
+    .sort((a, b) => b.tokens - a.tokens)
 }
 
 /** Used and available KiB from `df -k <folder>`'s second line. */

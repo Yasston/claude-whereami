@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { gitLine, limitLine, modelName, parseDf, parseGit, size, span, tokens } from '../hooks/facts'
+import { gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
   expect(gitLine(parseGit('# branch.oid abc\n# branch.head new\n'))).toBe('no changes · not pushed')
@@ -24,12 +24,40 @@ test('sizes, spans and windows read short', () => {
   expect(span(0)).toBe('0 min')
   expect(span(2 * 3_600_000)).toBe('2 h')
   expect(span(50 * 3_600_000)).toBe('2 d 2 h')
+  expect(tokens(785)).toBe('785')
+  expect(tokens(1355)).toBe('1.4k')
   expect(tokens(200_000)).toBe('200k')
   expect(tokens(1_000_000)).toBe('1M')
 })
 
 test('a limit without a reset time says only how much is used', () => {
   expect(limitLine('spend_limit', 40, undefined, 0)).toBe('Spend 40%')
+})
+
+test("each plugin counts its skills, its loaded tools, and its tools' calls and results", () => {
+  const uses = pluginUses(
+    [
+      { name: 'finance', scope: 'synced', state: 'enabled' },
+      { name: 'whereami', scope: 'synced', state: 'enabled' },
+      { name: 'idle', scope: 'user', state: 'failed' },
+      { name: 'off', scope: 'user', state: 'disabled' },
+      { name: 'cc-plugin-verbs', scope: 'builtin', state: 'enabled' },
+    ],
+    {
+      skills: { skillFrontmatter: [{ pluginName: 'finance', tokens: 92 }, { tokens: 400 }] },
+      mcpTools: [
+        { name: 'mcp__plugin_finance_slack__send', serverName: 'plugin:finance:slack', tokens: 300, isLoaded: true },
+        { name: 'mcp__plugin_finance_slack__read', serverName: 'plugin:finance:slack', tokens: 900, isLoaded: false },
+        { name: 'mcp__whereami__command', serverName: 'whereami', tokens: 137, isLoaded: false },
+      ],
+      messageBreakdown: { toolCallsByType: [{ name: 'mcp__whereami__command', callTokens: 40, resultTokens: 2000 }] },
+    },
+  )
+  expect(uses).toEqual([
+    { name: 'whereami', state: 'enabled', tokens: 2040 },
+    { name: 'finance', state: 'enabled', tokens: 392 },
+    { name: 'idle', state: 'failed', tokens: 0 },
+  ])
 })
 
 test('df without its figures reads as nothing', () => {

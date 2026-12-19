@@ -1,7 +1,7 @@
 import type { AgentInfo, EngineInterface, SessionUsage } from 'claude-code'
 
-import { parseDf, parseDu, parseGit } from './facts'
-import type { Git, Pr } from './facts'
+import { parseDf, parseDu, parseGit, pluginUses } from './facts'
+import type { Git, PluginUse, Pr } from './facts'
 
 // Reads the pane's facts through Claude Code. Each reader answers null, or
 // nothing, where its source is missing (no repository, no gh, not signed in):
@@ -25,11 +25,12 @@ export type Facts = TurnEnd & {
   agents: readonly AgentInfo[]
   disk: { repo: number; claude: number } | null
   scheduled: readonly Scheduled[]
+  plugins: readonly PluginUse[]
   container: { used: number; available: number; upMs: number } | null
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], disk: null, scheduled: [], container: null,
+  git: null, pr: null, usage: null, model: null, agents: [], disk: null, scheduled: [], plugins: [], container: null,
   effort: null, tasks: [], reminders: [],
 }
 
@@ -107,14 +108,21 @@ async function readScheduled($: EngineInterface, session: string): Promise<Sched
       : [])
 }
 
-/** The slow facts, read every two minutes: the pull request, the disk footprint, the cloud's wakes. */
+/** The plugins the session loaded, and their tokens, from Claude Code's own count (as /context's, estimated locally). */
+async function readPlugins($: EngineInterface): Promise<PluginUse[]> {
+  const plugins = (await $.state.get({ plugin: 'engine', key: 'plugins' })).value ?? []
+  const breakdown = (await $.session.usage({ breakdown: 'summary' })).context.breakdown
+  return breakdown === undefined ? [] : pluginUses(plugins, breakdown)
+}
+
+/** The slow facts, read every two minutes: the pull request, the disk footprint, the cloud's wakes, the plugins. */
 export async function readSlow(
   $: EngineInterface,
   root: string | null,
   slug: string | null,
   branch: string | null,
   session: string | null,
-): Promise<Pick<Facts, 'pr' | 'disk' | 'scheduled'>> {
+): Promise<Pick<Facts, 'pr' | 'disk' | 'scheduled' | 'plugins'>> {
   const transcript = await settle(async () => (await $.session.info()).transcriptPath, '')
   const claudeDir = transcript.slice(0, transcript.lastIndexOf('/'))
   const repo = root === null ? null : await run($, ['du', '-sk', root])
@@ -123,6 +131,7 @@ export async function readSlow(
     pr: slug === null || branch === null ? null : await settle(() => readPr($, slug, branch), null),
     disk: repo === null && claude === null ? null : { repo: parseDu(repo ?? ''), claude: parseDu(claude ?? '') },
     scheduled: session === null ? [] : await settle(() => readScheduled($, session), []),
+    plugins: await settle(() => readPlugins($), []),
   }
 }
 

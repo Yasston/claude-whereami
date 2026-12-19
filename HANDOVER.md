@@ -16,13 +16,15 @@ cloud button) and a half-transparent strip under the reply box, both in the plac
 (Q-10). A throwaway mod drew both in a cloud thread and in a laptop thread; WhereAmI's own copy
 is tested by `./check.sh` (29 tests), not yet seen in the app.
 
+`whereami/pane-facts` (0.12.0, PR stacked on the pane's): the pane's facts (Q-11) and the
+plugins with their tokens (Q-12). Each source was read live from a mod in a cloud thread first;
+`./check.sh` passes (38 tests); a renamed copy ran as a dev mod in that thread.
+
 ## Next
 
-1. The person merges the pane PR and looks at it in a cloud and a laptop thread
-2. The pane's facts (Q-11): git state, disk footprint, context and model, usage limits, cost and
-   duration, the PR and its checks, agents, background tasks and reminders, the cloud container.
-   Check first which of them Claude Code lets a mod read
-3. Follow these issues of anthropics/claude-code closely:
+1. The person merges the pane PR, then the facts PR, and looks at both in a cloud and a laptop
+   thread (the laptop: git, gh and Remote Control facts not yet seen there)
+2. Follow these issues of anthropics/claude-code closely:
    - #118676: once fixed, the "send any message" fallback can go
    - #115613 and #106320: once fixed, the band shows in cloud project threads too
 

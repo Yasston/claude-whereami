@@ -10,8 +10,11 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
 
 - `hooks/place.ts`: pure helpers (the label, the repository from a remote, the `/go-local` line)
 - `hooks/strip.ts`: the place's color and the strip's drawing (the session's backdrop)
+- `hooks/facts.ts`: pure readings of git, du, df and Claude Code's figures, as the pane's words
+- `hooks/gather.ts`: reads the pane's facts through `$` (process, session, agents, MCP, state)
+- `hooks/pane.tsx`: the place's rows (band and pane) and the pane's fact sections
 - `hooks/register.tsx`: the hooks: commands, band, pane, strip, status line, thread titles
-- `tests/whereami.test.tsx`: run by `claude plugin test`
+- `tests/*.test.ts(x)`: run by `claude plugin test`
 - Cloud or not comes from `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_SESSION_ID`: the
   engine has no API for it
 
@@ -53,6 +56,19 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   for real; the apt CLI is signed in, so it can run a model turn too (that uses the plan), while
   the desktop app's copy run alone is not. Rename the copy's plugin first, or it clashes with
   the installed `whereami`
+
+## Found while building the pane (2026-12-19, Claude Code 2.1.353)
+
+- The validator follows `$` past an import only into a function declaration: a helper in
+  another file that takes `$` is `export async function`, not an arrow
+- A registered tool is answered by `on('tool.run', { tool: 'mcp__<plugin>__<name>' })`, its
+  input spread on `e`
+- `classic.Stop` alone gives the effort, background tasks and session crons; `session.measure`
+  fires after each turn. A cloud session's `send_later` wakes are on claude.ai:
+  `$.mcp.call('claude-code-remote', 'list_triggers')`, `persistent_session_id` = `session_<id>`
+- The desktop app's dock ignores `columns` once the person dragged it, and stops at 30
+- A throwaway mod in the session's dev-mods folder (renamed: commands, section ids) previews a
+  change live in a thread; each edit reloads it when the turn ends
 
 ## Records, at the repository's root
 

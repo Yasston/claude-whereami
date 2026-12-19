@@ -43,3 +43,7 @@ None.
   with reset times; the session's cost and duration; the branch's PR and its checks; running
   agents, background tasks and reminders; in the cloud, the container's disk use and uptime. Not
   Claude Code's version
+- **Q-12 (2026-12-19) The pane lists the plugins and their tokens.** "Can we add a block in the
+  side pane showing the claude plugins used/imported in the project, and their token consumption
+  for each ?" Read as the tokens each plugin puts in the context window (Claude's choice: no
+  other per-plugin count exists)

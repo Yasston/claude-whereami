@@ -81,6 +81,11 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   ]
   sections.push(section(ui, 'Agents, tasks and reminders', work.length === 0 ? [line('None')] : work))
 
+  if (f.plugins.length > 0) {
+    sections.push(section(ui, 'Plugins: tokens in context', f.plugins.map(plugin =>
+      line(`${plugin.name} · ${tokens(plugin.tokens)}${plugin.state === 'enabled' ? '' : ` · ${plugin.state}`}`))))
+  }
+
   if (f.disk !== null) {
     sections.push(section(ui, 'On disk', [line(`Repository ${size(f.disk.repo)}`), line(`Claude's files ${size(f.disk.claude)}`)]))
   }
