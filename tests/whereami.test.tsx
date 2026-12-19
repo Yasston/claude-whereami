@@ -297,9 +297,8 @@ test('on the laptop the pane says LOCAL with the band\'s hint, and no link off R
   await ui.unmount()
 })
 
-// Stands for git, gh, du and df on a branch with a pull request.
+// Stands for git, gh and du on a branch with a pull request.
 const GIT = '# branch.oid abc\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -0\n1 .M N... 100644 100644 100644 a b app.ts\n? new.txt\n'
-const DF = 'Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/vda 264212084 9187808 62892780 13% /\n'
 const PR = '[16,"open",null,"https://github.com/acme/app/pull/16","abc123"]'
 const agent = (id: string, description: string, status: 'running' | 'completed'): AgentInfo => ({
   id, description, status, type: 'Explore', kind: 'local_agent', taskStatus: status, label: '', startTime: 0,
@@ -317,14 +316,13 @@ const DU: Record<string, string> = {
 const commandOutput = (argv: readonly string[]): string => {
   const [command, , target = ''] = argv
   if (command === 'git') return GIT
-  if (command === 'df') return DF
   if (command === 'du') return DU[target] ?? ''
   if (command === 'gh' && target === 'repos/acme/app/pulls?head=acme%3Afeature%2Fx&state=all&per_page=1') return PR
   if (command === 'gh' && target.startsWith('repos/acme/app/commits/abc123/')) return '["success","failure","pending"]'
   return ''
 }
 
-test('in the cloud the pane shows git, the PR, context, limits, cost, work, plugins, storage and the container', async ($, on) => {
+test('in the cloud the pane shows git, the PR, context, limits, cost, work, plugins, storage and the container\'s uptime', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC' })
   const now = Date.parse('2026-12-19T10:00:00Z')
   const clock = mock.clock(on, { now })
@@ -421,7 +419,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
     'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
     'Reminder: Check the deploy again · in 10 min',
     'Repository 1.4 MB', 'Conversations 10 MB', 'Checkpoints 512 KB', 'Uploads 2.0 MB',
-    '8.8 GB used · 60 GB left', 'Up 42 min',
+    'Container up 42 min',
     'finance · 3.1k',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
@@ -435,7 +433,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   await ui.unmount()
 })
 
-test('on the laptop outside a repository, the pane leaves out git, the disk and the container', async ($, on) => {
+test('on the laptop outside a repository, the pane leaves out git, the disk and the container\'s uptime', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
   mock.clock(on)
   on('session.repo', () => ({ value: null }))
@@ -444,7 +442,7 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Storage footprint/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: 'Container' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Container up/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
   await ui.unmount()
 })

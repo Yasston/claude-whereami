@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import { cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
 import type { CacheTaxStatus } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
@@ -65,10 +65,6 @@ test("each plugin counts its skills, its loaded tools, its tools' calls and resu
     { name: 'whereami', tokens: 2040, skills: [] },
     { name: 'Skills of no plugin', tokens: 900, skills: [{ name: 'way-of-working', tokens: 900 }] },
   ])
-})
-
-test('df without its figures reads as nothing', () => {
-  expect(parseDf('df: /x: No such file\n')).toBeNull()
 })
 
 const CACHE_TAX: CacheTaxStatus = {

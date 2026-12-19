@@ -149,14 +149,6 @@ export const pluginUses = (
   return loose === undefined ? shown : [...shown, { name: NO_PLUGIN, tokens: sum.get(NO_PLUGIN) ?? 0, skills: loose }]
 }
 
-/** Used and available KiB from `df -k <folder>`'s second line. */
-export const parseDf = (out: string): { used: number; available: number } | null => {
-  const fields = out.split('\n')[1]?.trim().split(/\s+/) ?? []
-  const used = Number(fields[2])
-  const available = Number(fields[3])
-  return Number.isFinite(used) && Number.isFinite(available) && fields.length >= 4 ? { used, available } : null
-}
-
 /** The KiB of each folder `du -sk` printed, summed. */
 export const parseDu = (out: string): number =>
   out.split('\n').reduce((sum, line) => sum + (Number(line.split('\t')[0]) || 0), 0)

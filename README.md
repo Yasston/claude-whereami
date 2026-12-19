@@ -32,7 +32,8 @@ nothing to show:
   its checks (through `gh`, where it is installed and signed in)
 - **Context:** how full the context window is, the model and the effort
 - **Usage limits:** the 5-hour and weekly limits, with when each resets
-- **Session:** its cost so far (Claude Code's estimate) and how long it has run; whether Claude's
+- **Session:** its cost so far (Claude Code's estimate) and how long it has run (in the cloud,
+  also how long its container has run); whether Claude's
   prompt cache is warm and when it lapses, or how many tokens a cold one makes the next message
   send again; and the keep-warm, where it is on
 - **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
@@ -47,7 +48,6 @@ nothing to show:
   Claude keeps for the project, every session of it: the conversations (with subagents' and
   saved tool output), the checkpoints of files Claude edited, the uploads, and the temporary
   folders
-- **Container,** in the cloud: the disk used and left, and how long the container has run
 
 It reads the quick facts every half minute and after each turn, and the pull request, the
 storage and the plugins every two minutes, only while the desktop app draws.
