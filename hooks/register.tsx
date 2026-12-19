@@ -5,8 +5,8 @@ import {
   goLocalCommand,
   isRenameThread,
   label,
+  labelRows,
   localFolder,
-  remoteControlFromOutput,
   remoteControlLabel,
   repoFromRemote,
   sessionLink,
@@ -39,35 +39,38 @@ const getPlace = async ($: EngineInterface): Promise<Place> => {
   return place
 }
 
-// Remote Control, in a session on your machine: on from the start where your
-// settings say so (remoteControlAtStartup, which only your own settings can
-// turn on), then as /remote-control leaves it.
-// shortcut: the engine tells a plugin nothing of Remote Control, so a launch
-// with --rc or `claude remote-control` goes unseen; read it from the engine once it can.
-let isRemoteControlOn = false
-
-const showRemoteControl = async ($: EngineInterface, isOn: boolean): Promise<void> => {
-  isRemoteControlOn = isOn
-  $.ui.status(statusText(await getPlace($), isOn))
-  $.ui.invalidate('ui.render')
-}
-
-// A session on this machine has a claude.ai id only while Remote Control is on,
-// so it is read at each ask. shortcut: the engine has no API for it, so this
-// reads Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
+// A session on this machine has a claude.ai id only while Remote Control is on:
+// that id is both its link and the sign that Remote Control is on.
+// shortcut: the engine tells a plugin nothing of Remote Control, so this reads
+// Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
 // "bridgeSessionId"), undocumented; drop it once the engine gives the id.
-const findLink = async ($: EngineInterface, p: Place): Promise<string | null> => {
-  if (p.sessionId !== null) return sessionLink(p.sessionId)
+const findBridgeId = async ($: EngineInterface): Promise<string | null> => {
   try {
     const pid = (await $.process.hookEnv()).CLAUDE_PID
     const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await $.env.get('HOME')}/.claude`
     if (pid === undefined || !/^\d+$/.test(pid)) return null
     const record: unknown = JSON.parse(await $.fs.read(`${config}/sessions/${pid}.json`))
     const id = (record as { bridgeSessionId?: unknown } | null)?.bridgeSessionId
-    return typeof id === 'string' ? sessionLink(id) : null
+    return typeof id === 'string' ? id : null
   } catch {
     return null
   }
+}
+
+// Remote Control, in a session on your machine, as its record last said; read
+// again at start, every REFRESH_MS, after /remote-control and at /whereami.
+let bridgeId: string | null = null
+const REFRESH_MS = 15_000
+
+/** Reads the record again; resolves the session's link, if it has one. */
+const refreshRemoteControl = async ($: EngineInterface): Promise<string | null> => {
+  const p = await getPlace($)
+  const id = p.isCloud ? null : await findBridgeId($)
+  const hasChanged = id !== bridgeId
+  bridgeId = id
+  $.ui.status(statusText(p, id !== null))
+  if (hasChanged) $.ui.invalidate('ui.render')
+  return sessionLink(p.sessionId ?? id)
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -155,8 +158,8 @@ const answerCommand = async (
 ): Promise<Answer> => {
   const p = await getPlace($)
   if (command === 'whereami') {
-    const rc = p.isCloud ? '' : `\n${remoteControlLabel(isRemoteControlOn)}`
-    const link = await findLink($, p)
+    const link = await refreshRemoteControl($)
+    const rc = p.isCloud ? '' : `\n${remoteControlLabel(bridgeId !== null)}`
     return { text: `${label(p)}${rc}${link === null ? '' : `\nOpen this session: ${link}`}` }
   }
   if (command === 'go-local' && !p.isCloud) {
@@ -247,17 +250,14 @@ export const register: Register = (on, options) => {
       isReadOnly: true,
       searchHint: 'whereami go-local go-cloud command',
     })
-    const atStartup = p.isCloud ? false : await $.settings.read({ key: 'remoteControlAtStartup' })
-    await showRemoteControl($, atStartup === true)
+    await refreshRemoteControl($)
+    if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
     return next(e)
   })
 
   on('command.run', { command: 'remote-control' }, async ($, e, next) => {
     const result = await next(e)
-    if ((await getPlace($)).isCloud) return result
-    const isOn = remoteControlFromOutput(result.text ?? '')
-    if (isOn === null) $.ui.log(`/remote-control said nothing on or off: ${result.text ?? '(no text)'}`, { to: 'debug' })
-    else await showRemoteControl($, isOn)
+    await refreshRemoteControl($)
     return result
   })
 
@@ -304,21 +304,32 @@ export const register: Register = (on, options) => {
     return { result: answer.steps === undefined ? reply : `${reply}\n\nThen do these steps:\n${answer.steps}` }
   })
 
+  // The band: the place in two rows at the left; beside it, Remote Control and
+  // the hint, then the session's link in a smaller size.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const p = await getPlace($)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Link, Text } = $.ui.resolve(e)
     const color = p.isCloud ? '#b45309' : '#15803d'
+    const [where, machine] = labelRows(p)
+    const link = sessionLink(p.sessionId ?? bridgeId)
+    const hint = p.isCloud
+      ? '/go-local to move to your machine'
+      : `${remoteControlLabel(bridgeId !== null)} · /go-cloud to move to cloud`
     return (
-      <Box backgroundColor={color} paddingX={1}>
-        <Text color="#ffffff" weight="semibold">
-          {label(p)}
-        </Text>
-        <Text color="#ffffff">
-          {p.isCloud
-            ? ' · /go-local moves it to your machine'
-            : ` · ${remoteControlLabel(isRemoteControlOn)} · /go-cloud moves it to the cloud`}
-        </Text>
+      <Box backgroundColor={color} paddingX={1} gap={2}>
+        <Box flexDirection="column">
+          <Text color="#ffffff" weight="semibold">{where}</Text>
+          <Text color="#ffffff" weight="semibold">{machine}</Text>
+        </Box>
+        <Box flexDirection="column" flexShrink={1}>
+          <Text color="#ffffff">{hint}</Text>
+          {link === null ? null : (
+            <Link href={link}>
+              <Text color="#ffffff" size="footnote" underline>{link}</Text>
+            </Link>
+          )}
+        </Box>
       </Box>
     )
   })
