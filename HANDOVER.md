@@ -6,9 +6,9 @@
 the Where am I pane removed; `/go-cloud`, with `/go-local` and `/go-cloud` trying to start Claude
 at once; these notes). `./check.sh` passes on Claude Code 2.1.353 (14 tests).
 
-An installed copy runs 0.6.0 only once updated: `claude plugin marketplace update whereami`, then
-`claude plugin update whereami@whereami`, then a restart. A restart alone doesn't refresh this
-marketplace.
+The desktop app already runs 0.6.0: it uses the copy synced from the claude.ai account, which
+took up `main` by itself. The CLI's own install stays 0.4.0 until
+`claude plugin marketplace update whereami`, then `claude plugin update whereami@whereami`.
 
 ## Next
 
@@ -27,3 +27,4 @@ marketplace.
 - `gh` 2.108.0 from GitHub's apt repository, signed in as Yasston (keyring, expiring token
   renewed by gh; sign in again by June 2027). Git pushes over HTTPS through gh
 - Desktop app 19.39161.4, which runs Claude Code 2.1.353
+- The Claude Code CLI 2.1.352 from Anthropic's apt repository (stable channel), signed in
