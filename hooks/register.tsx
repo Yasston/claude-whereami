@@ -1,3 +1,4 @@
+import { atom, read, update } from 'claude-code'
 import type { CommandRunResult, EngineInterface, Register } from 'claude-code'
 
 import {
@@ -16,7 +17,7 @@ import {
 import type { Place } from './place'
 import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
 import type { Facts } from './gather'
-import { factSections, placeRows } from './pane'
+import { ACCENT, factSections, placeRows } from './pane'
 import { placeColor, stripScene } from './strip'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
@@ -239,8 +240,11 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
   }
 }
 
+// The pane's folding sections that are open, by title: closed at first.
+const openSections = atom({ plugin: 'whereami', key: 'open' } as const, [] as string[])
+
 // The pane's facts, read only while the desktop app draws: the quick ones every
-// half minute and after each turn, the pull request and the disk footprint
+// half minute and after each turn, the pull request and the storage footprint
 // every two minutes, and what only a turn's end tells (classic.Stop).
 const QUICK_MS = 30_000
 const SLOW_MS = 120_000
@@ -424,26 +428,31 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pane: the band, narrow (the place, then its hint, white on the place's
-  // color), the session's link in the same color, then the facts.
+  // The pane: a small band (the place and, beside it, its hint, white on the
+  // place's color), the session's link, then the facts. Links and levels are
+  // one blue wherever the session runs.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const p = await getPlace($)
     const ui = $.ui.resolve(e)
     const { Box, Link, Text } = ui
-    const color = placeColor(p.isCloud)
     const link = sessionLink(p.sessionId ?? bridgeId)
+    const open = new Set(await read($, openSections))
+    const toggle = (title: string) =>
+      update($, openSections, list => (list.includes(title) ? list.filter(t => t !== title) : [...list, title]))
     return (
       <Box flexDirection="column" gap="sm">
-        <Box backgroundColor={color} paddingX={1} flexDirection="column" gap="sm">
+        <Box backgroundColor={placeColor(p.isCloud)} paddingX={1} gap={1} alignItems="center">
           {placeRows(ui, p)}
-          <Text color="#ffffff">{placeHint(p, bridgeId !== null)}</Text>
+          <Box flexShrink={1}>
+            <Text color="#ffffff" size="footnote">{placeHint(p, bridgeId !== null)}</Text>
+          </Box>
         </Box>
         {link === null ? null : (
           <Link href={link}>
-            <Text color={color} underline>Open this session</Text>
+            <Text color={ACCENT} underline>Open this session</Text>
           </Link>
         )}
-        {factSections(ui, facts, await $.clock.now(), color)}
+        {factSections(ui, facts, await $.clock.now(), { open, toggle })}
       </Box>
     )
   })

@@ -91,7 +91,7 @@ export const prLine = (pr: Pr): string => {
 export type SkillUse = { name: string; tokens: number }
 
 /** A loaded plugin, the tokens it puts in the context, and the skills of it used. */
-export type PluginUse = { name: string; state: string; tokens: number; skills: readonly SkillUse[] }
+export type PluginUse = { name: string; tokens: number; skills: readonly SkillUse[] }
 
 /** The name of the group of skills that come with no plugin. */
 export const NO_PLUGIN = 'Skills of no plugin'
@@ -104,7 +104,8 @@ export type PluginBreakdown = {
 }
 
 /**
- * Each plugin the person added (not Claude Code's built-in ones), with the tokens
+ * Each plugin the person added (not Claude Code's built-in ones) that this session
+ * loaded (not one turned off or that failed to load), with the tokens
  * it puts in the context: its skills' listing, its loaded tools' definitions, its
  * tools' calls and results so far, and the prompts of its skills used. A plugin's
  * MCP server is named after it (`plugin:<name>:<server>`, or the plugin's own name
@@ -135,13 +136,11 @@ export const pluginUses = (
     used.set(plugin, [...(used.get(plugin) ?? []), { name, tokens: n }])
   }
   const shown = plugins
-    .filter(plugin => plugin.scope !== 'builtin' && plugin.state !== 'disabled')
-    .map(plugin => ({
-      name: plugin.name, state: plugin.state, tokens: sum.get(plugin.name) ?? 0, skills: used.get(plugin.name) ?? [],
-    }))
+    .filter(plugin => plugin.scope !== 'builtin' && plugin.state === 'enabled')
+    .map(plugin => ({ name: plugin.name, tokens: sum.get(plugin.name) ?? 0, skills: used.get(plugin.name) ?? [] }))
     .sort((a, b) => b.tokens - a.tokens)
   const loose = used.get(NO_PLUGIN)
-  return loose === undefined ? shown : [...shown, { name: NO_PLUGIN, state: 'enabled', tokens: sum.get(NO_PLUGIN) ?? 0, skills: loose }]
+  return loose === undefined ? shown : [...shown, { name: NO_PLUGIN, tokens: sum.get(NO_PLUGIN) ?? 0, skills: loose }]
 }
 
 /** Used and available KiB from `df -k <folder>`'s second line. */

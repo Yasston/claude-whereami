@@ -1,17 +1,23 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
-import type { Facts } from './gather'
+import { NO_PLUGIN, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import type { Facts, Storage } from './gather'
 import { labelRows } from './place'
 import type { Place } from './place'
 
 // What the band and the pane draw, from their facts. The elements come from
 // the surface that asks, so the same rows serve the terminal and the desktop app.
 
-type Ui = Pick<Elements['desktop'], 'Box' | 'Link' | 'Text'>
+type Ui = Pick<Elements['desktop'], 'Box' | 'Button' | 'Link' | 'Text'>
 
 const WHITE = '#ffffff'
 const HIGH = '#b91c1c'
+
+/** The pane's links and levels: one blue wherever the session runs, apart from the place's amber and green. */
+export const ACCENT = '#3b82f6'
+
+/** Which folding sections are open, and how to open or close one. */
+export type Fold = { open: ReadonlySet<string>; toggle: (title: string) => Promise<unknown> }
 
 /** The place in two rows, white on its color's ground: the band's left, the pane's head. */
 export const placeRows = ({ Box, Text }: Ui, p: Place) => {
@@ -31,15 +37,33 @@ const section = ({ Box, Text }: Ui, title: string, rows: readonly RenderNode[]) 
   </Box>
 )
 
-/** A level: a bar of the color, as wide as the percentage, red from 90 %. */
-const level = ({ Box }: Ui, percent: number, color: string) => (
+/** A section that folds: its title and a summary on a button that opens or closes it; closed at first. */
+const folding = ({ Box, Button, Text }: Ui, title: string, summary: string, rows: readonly RenderNode[], fold: Fold) => {
+  const isOpen = fold.open.has(title)
+  return (
+    <Box flexDirection="column" key={title}>
+      <Button key={`fold:${title}`} label={`${title}, ${summary}`} plain onPress={() => fold.toggle(title)}>
+        <Text size="footnote" weight="semibold" dimColor>{`${isOpen ? '▾' : '▸'} ${title}`}</Text>
+        <Text size="footnote" dimColor>{` · ${summary}`}</Text>
+      </Button>
+      {isOpen ? rows : null}
+    </Box>
+  )
+}
+
+const STORAGE: readonly [Exclude<keyof Storage, 'repo'>, string][] = [
+  ['conversations', 'Conversations'], ['checkpoints', 'Checkpoints'], ['uploads', 'Uploads'], ['temporary', 'Temporary files'],
+]
+
+/** A level: a blue bar as wide as the percentage, red from 90 %. */
+const level = ({ Box }: Ui, percent: number) => (
   <Box backgroundColor="promptBorder" width="100%" height={0.3}>
-    <Box backgroundColor={percent >= 90 ? HIGH : color} width={`${Math.min(100, Math.round(percent))}%`} height={0.3} />
+    <Box backgroundColor={percent >= 90 ? HIGH : ACCENT} width={`${Math.min(100, Math.round(percent))}%`} height={0.3} />
   </Box>
 )
 
 /** The pane's facts, section by section; a section with nothing to show is left out. */
-export const factSections = (ui: Ui, f: Facts, now: number, color: string): RenderNode[] => {
+export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold): RenderNode[] => {
   const { Link, Text } = ui
   const line = (text: string) => <Text size="footnote" wrap="truncate">{text}</Text>
   const sections: (RenderNode | null)[] = []
@@ -47,7 +71,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   const git: RenderNode[] = []
   if (f.git !== null) git.push(line(f.git.branch ?? 'no branch (detached)'), line(gitLine(f.git)))
   if (f.pr !== null) {
-    git.push(<Link href={f.pr.url}><Text size="footnote" color={color} underline>{prLine(f.pr)}</Text></Link>)
+    git.push(<Link href={f.pr.url}><Text size="footnote" color={ACCENT} underline>{prLine(f.pr)}</Text></Link>)
   }
   sections.push(git.length === 0 ? null : section(ui, 'Git', git))
 
@@ -57,7 +81,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   sections.push(context === undefined && model === '' ? null : section(ui, 'Context', [
     ...(context === undefined ? [] : [
       line(`${context.percent ?? 0}% of ${tokens(context.window)}`),
-      level(ui, context.percent ?? 0, color),
+      level(ui, context.percent ?? 0),
     ]),
     ...(model === '' ? [] : [line(model)]),
   ]))
@@ -65,7 +89,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   const limits = f.usage?.rateLimits ?? []
   sections.push(limits.length === 0 ? null : section(ui, 'Usage limits', limits.flatMap(limit => [
     line(limitLine(limit.kind, limit.percentUsed, limit.resetsAt, now)),
-    level(ui, limit.percentUsed, color),
+    level(ui, limit.percentUsed),
   ])))
 
   if (f.usage !== null) {
@@ -82,14 +106,22 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   sections.push(section(ui, 'Agents, tasks and reminders', work.length === 0 ? [line('None')] : work))
 
   if (f.plugins.length > 0) {
-    sections.push(section(ui, 'Plugins: tokens in context', f.plugins.flatMap(plugin => [
-      line(`${plugin.name} · ${tokens(plugin.tokens)}${plugin.state === 'enabled' ? '' : ` · ${plugin.state}`}`),
+    const loaded = f.plugins.filter(plugin => plugin.name !== NO_PLUGIN).length
+    const total = f.plugins.reduce((sum, plugin) => sum + plugin.tokens, 0)
+    sections.push(folding(ui, 'Plugins', `${loaded} loaded · ${tokens(total)} tokens`, f.plugins.flatMap(plugin => [
+      line(`${plugin.name} · ${tokens(plugin.tokens)}`),
       ...plugin.skills.map(skill => line(`   ${skill.name} · ≈${tokens(skill.tokens)}`)),
-    ])))
+    ]), fold))
   }
 
-  if (f.disk !== null) {
-    sections.push(section(ui, 'On disk', [line(`Repository ${size(f.disk.repo)}`), line(`Claude's files ${size(f.disk.claude)}`)]))
+  if (f.storage !== null) {
+    const s = f.storage
+    const rows = [
+      ...(s.repo === null ? [] : [line(`Repository ${size(s.repo)}`)]),
+      ...STORAGE.filter(([key]) => s[key] > 0).map(([key, name]) => line(`${name} ${size(s[key])}`)),
+    ]
+    const total = (s.repo ?? 0) + STORAGE.reduce((sum, [key]) => sum + s[key], 0)
+    sections.push(folding(ui, 'Storage footprint', size(total), rows, fold))
   }
   if (f.container !== null) {
     sections.push(section(ui, 'Container', [

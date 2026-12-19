@@ -14,6 +14,20 @@ export type TurnEnd = {
   reminders: readonly string[]
 }
 
+/**
+ * What the project takes on disk, in KiB: its folder, and what Claude keeps for
+ * it, every session of the project's: the conversations (with subagents' and
+ * saved tool output), the checkpoints of files Claude edited, the uploads, and
+ * the sessions' temporary folders.
+ */
+export type Storage = {
+  repo: number | null
+  conversations: number
+  checkpoints: number
+  uploads: number
+  temporary: number
+}
+
 /** A wake scheduled for this cloud session on claude.ai (send_later, a scheduled task). */
 export type Scheduled = { name: string; at: number }
 
@@ -23,14 +37,14 @@ export type Facts = TurnEnd & {
   usage: SessionUsage | null
   model: string | null
   agents: readonly AgentInfo[]
-  disk: { repo: number; claude: number } | null
+  storage: Storage | null
   scheduled: readonly Scheduled[]
   plugins: readonly PluginUse[]
   container: { used: number; available: number; upMs: number } | null
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], disk: null, scheduled: [], plugins: [], container: null,
+  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], container: null,
   effort: null, tasks: [], reminders: [],
 }
 
@@ -108,6 +122,38 @@ async function readScheduled($: EngineInterface, session: string): Promise<Sched
       : [])
 }
 
+/** The KiB the paths that exist take, together; 0 for none. */
+async function sizeOf($: EngineInterface, paths: readonly string[]): Promise<number> {
+  const there: string[] = []
+  for (const path of paths) if (await settle(() => $.fs.exists(path), false)) there.push(path)
+  return there.length === 0 ? 0 : parseDu((await run($, ['du', '-sk', ...there])) ?? '')
+}
+
+/**
+ * The project's storage. Claude keeps its conversations in `<config>/projects/<project>/`,
+ * one `<session>.jsonl` each; its checkpoints and uploads under `<config>/file-history/<session>`
+ * and `<config>/uploads/<session>`; its temporary folders in `/tmp/claude-<user>/<project>`.
+ */
+async function readStorage($: EngineInterface, root: string | null, transcript: string): Promise<Storage | null> {
+  const parent = (path: string): string => path.slice(0, path.lastIndexOf('/'))
+  const projectDir = parent(transcript)
+  if (projectDir === '' && root === null) return null
+  const config = parent(parent(projectDir))
+  const project = projectDir.slice(projectDir.lastIndexOf('/') + 1)
+  const listed = projectDir === '' ? [] : await settle(() => $.fs.list(projectDir), [])
+  const sessions = listed.filter(e => e.kind === 'file' && e.name.endsWith('.jsonl')).map(e => e.name.slice(0, -6))
+  const tmp = await settle(() => $.fs.list('/tmp'), [])
+  return {
+    repo: root === null ? null : await sizeOf($, [root]),
+    conversations: projectDir === '' ? 0 : await sizeOf($, [projectDir]),
+    checkpoints: await sizeOf($, sessions.map(id => `${config}/file-history/${id}`)),
+    uploads: await sizeOf($, sessions.map(id => `${config}/uploads/${id}`)),
+    temporary: project === '' ? 0 : await sizeOf($, tmp
+      .filter(e => e.kind === 'dir' && e.name.startsWith('claude-'))
+      .map(e => `/tmp/${e.name}/${project}`)),
+  }
+}
+
 /** The plugins the session loaded, and their tokens, from Claude Code's own count (as /context's, estimated locally). */
 async function readPlugins($: EngineInterface, skillsUsed: ReadonlyMap<string, number>): Promise<PluginUse[]> {
   const plugins = (await $.state.get({ plugin: 'engine', key: 'plugins' })).value ?? []
@@ -115,7 +161,7 @@ async function readPlugins($: EngineInterface, skillsUsed: ReadonlyMap<string, n
   return breakdown === undefined ? [] : pluginUses(plugins, breakdown, skillsUsed)
 }
 
-/** The slow facts, read every two minutes: the pull request, the disk footprint, the cloud's wakes, the plugins. */
+/** The slow facts, read every two minutes: the pull request, the storage, the cloud's wakes, the plugins. */
 export async function readSlow(
   $: EngineInterface,
   root: string | null,
@@ -123,14 +169,11 @@ export async function readSlow(
   branch: string | null,
   session: string | null,
   skillsUsed: ReadonlyMap<string, number>,
-): Promise<Pick<Facts, 'pr' | 'disk' | 'scheduled' | 'plugins'>> {
+): Promise<Pick<Facts, 'pr' | 'storage' | 'scheduled' | 'plugins'>> {
   const transcript = await settle(async () => (await $.session.info()).transcriptPath, '')
-  const claudeDir = transcript.slice(0, transcript.lastIndexOf('/'))
-  const repo = root === null ? null : await run($, ['du', '-sk', root])
-  const claude = claudeDir === '' ? null : await run($, ['du', '-sk', claudeDir])
   return {
     pr: slug === null || branch === null ? null : await settle(() => readPr($, slug, branch), null),
-    disk: repo === null && claude === null ? null : { repo: parseDu(repo ?? ''), claude: parseDu(claude ?? '') },
+    storage: await settle(() => readStorage($, root, transcript), null),
     scheduled: session === null ? [] : await settle(() => readScheduled($, session), []),
     plugins: await settle(() => readPlugins($, skillsUsed), []),
   }

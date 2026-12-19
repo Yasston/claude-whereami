@@ -60,10 +60,9 @@ test("each plugin counts its skills, its loaded tools, its tools' calls and resu
     new Map([['finance:audit', 1700], ['way-of-working', 900]]),
   )
   expect(uses).toEqual([
-    { name: 'finance', state: 'enabled', tokens: 2092, skills: [{ name: 'finance:audit', tokens: 1700 }] },
-    { name: 'whereami', state: 'enabled', tokens: 2040, skills: [] },
-    { name: 'idle', state: 'failed', tokens: 0, skills: [] },
-    { name: 'Skills of no plugin', state: 'enabled', tokens: 900, skills: [{ name: 'way-of-working', tokens: 900 }] },
+    { name: 'finance', tokens: 2092, skills: [{ name: 'finance:audit', tokens: 1700 }] },
+    { name: 'whereami', tokens: 2040, skills: [] },
+    { name: 'Skills of no plugin', tokens: 900, skills: [{ name: 'way-of-working', tokens: 900 }] },
   ])
 })
 
