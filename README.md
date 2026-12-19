@@ -64,9 +64,12 @@ higher rate and against your usage limits. The pane's Session section says wheth
 warm and when it lapses, or how many tokens a cold one makes the next message send again.
 
 WhereAmI doesn't keep the cache warm itself: [cache-tax](https://github.com/karanb192/cache-tax)
-(MIT, by Karan Bansal) does, a plugin of its own that its author keeps up to date. Add it to your
-claude.ai account (marketplace `karanb192/claude-code-mods`, plugin `cache-tax`) so it loads in
-every session, cloud threads included. Where it is loaded, the pane shows **Keep warm
+(MIT, by Karan Bansal) does, a plugin of its own. WhereAmI's marketplace lists Yassine's copy of
+it, [Yasston/cache-tax](https://github.com/Yasston/cache-tax): add `cache-tax` from the same
+marketplace as WhereAmI, on your claude.ai account, so it loads in every session, cloud threads
+included. That copy takes the author's releases only once merged: a daily check there (GitHub
+Actions, free on a public repository) opens a pull request for each new version, named major,
+minor or patch, and GitHub notifies the owner. Where it is loaded, the pane shows **Keep warm
 (cache-tax)** with a button that runs its `/keepwarm` (6 hours) or `/keepwarm off` for you, which
 also works in a cloud project thread, where a typed slash command never runs. Below it, a
 folding **cache-tax** section shows all cache-tax reports: keep-warm and its time left,

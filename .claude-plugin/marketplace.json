@@ -8,6 +8,14 @@
     {
       "name": "whereami",
       "source": "./"
+    },
+    {
+      "name": "cache-tax",
+      "source": {
+        "source": "github",
+        "repo": "Yasston/cache-tax"
+      },
+      "description": "Karan Bansal's cache-tax (MIT), from Yassine's copy, which takes each upstream release only once merged: keeps the prompt cache warm and asks before a cold send. WhereAmI's pane shows its state and switches its keep-warm."
     }
   ]
 }

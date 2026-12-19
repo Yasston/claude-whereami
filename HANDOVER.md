@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-`main` holds 0.13.0. The band shows the place in two rows, Remote Control ON or OFF (read from
+`main` holds 0.14.1. The band shows the place in two rows, Remote Control ON or OFF (read from
 `bridgeSessionId` in `~/.claude/sessions/<pid>.json`, #13), the hint and the session's link
 (#10). `/whereami`, `/go-local` and `/go-cloud` work as commands and, in a project thread, as
 messages that Claude answers through the mod's `command` tool (#9). A cloud thread's title
@@ -20,7 +20,11 @@ WhereAmI's own pane is not yet seen in the app, nor the button with cache-tax re
 ## Next
 
 1. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
-   Control facts not yet seen there), and adds cache-tax to his claude.ai account
+   Control facts not yet seen there), and adds `cache-tax@whereami` (his fork, Q-16) to his
+   claude.ai account. The fork's release check (`.github/workflows/upstream-releases.yml`, on its
+   branch `fork/upstream-releases`) waits on the Claude GitHub app reaching the fork; there he
+   enables Actions, disables the inherited "Deploy landing page" workflow, and lets Actions
+   create pull requests
 2. Try the keep-warm button and the cache-tax section with cache-tax really loaded: the pane
    reads `$.cacheTax.status()` without listing cache-tax as a dependency (a dependency that is
    off or absent disables its dependent), so only tests have seen it
