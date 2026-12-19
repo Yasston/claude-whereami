@@ -223,8 +223,16 @@ test('the three commands and the tool are registered', async ($, on) => {
 test('the pane opens, small, where the desktop app draws, and sets the strip', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
   const { opened, themes } = await startWith($, on, ['desktop'])
-  expect(opened).toEqual([expect.objectContaining({ id: 'whereami', title: 'Where am I', placement: 'widget' })])
+  expect(opened).toEqual([
+    expect.objectContaining({ id: 'whereami', title: 'Where am I', placement: 'widget', columns: 24 }),
+  ])
   expect(themes).toEqual([expect.objectContaining({ backdrop: { scene: 'strip', glass: false } })])
+})
+
+test('the pane opens as wide as the setting says', { options: { paneWidth: 40 } }, async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const { opened } = await startWith($, on, ['desktop'])
+  expect(opened).toEqual([expect.objectContaining({ id: 'whereami', columns: 40 })])
 })
 
 test('in a terminal no pane opens', async ($, on) => {

@@ -220,8 +220,10 @@ const answerCommand = async (
 
 // The Where am I pane, docked beside a project thread in the desktop app. A
 // terminal has the band and the status line, so the pane opens only where the
-// desktop app draws; it asks for the small widget seat where the app has one.
+// desktop app draws; it asks for the small widget seat where the app has one,
+// as many columns wide as the setting says: by default the narrowest dock, 24.
 const PANE = 'whereami'
+const PANE_MIN_COLUMNS = 24
 
 // The place in two rows, white on its color's ground: the band's left, the pane's head.
 const placeRows = ({ Box, Text }: Pick<Elements['desktop'], 'Box' | 'Text'>, p: Place) => {
@@ -234,10 +236,10 @@ const placeRows = ({ Box, Text }: Pick<Elements['desktop'], 'Box' | 'Text'>, p: 
   )
 }
 
-const openPane = async ($: EngineInterface): Promise<void> => {
+const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
   try {
     if (!(await $.session.surfaces()).includes('desktop')) return
-    const opened = await $.ui.open({ id: PANE, title: 'Where am I', placement: 'widget' })
+    const opened = await $.ui.open({ id: PANE, title: 'Where am I', placement: 'widget', columns })
     if (!opened.isPlaced) $.ui.log(`pane not placed: ${opened.reason}`, { to: 'debug' })
   } catch (error) {
     $.ui.log(`pane not opened: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
@@ -262,6 +264,7 @@ export const register: Register = (on, options) => {
     ? options.workspaceRoot
     : '$HOME/dev'
   const workspaces = typeof options.workspaces === 'string' ? options.workspaces : ''
+  const paneColumns = typeof options.paneWidth === 'number' ? options.paneWidth : PANE_MIN_COLUMNS
   on('session.start', async ($, e, next) => {
     const p = await getPlace($)
     await $.command.register({
@@ -293,13 +296,13 @@ export const register: Register = (on, options) => {
     await refreshRemoteControl($)
     if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
     await setStrip($)
-    await openPane($)
+    await openPane($, paneColumns)
     return next(e)
   })
 
   on('session.attach', async ($, e, next) => {
     const attached = await next(e)
-    if (e.surface === 'desktop') await openPane($)
+    if (e.surface === 'desktop') await openPane($, paneColumns)
     return attached
   })
 

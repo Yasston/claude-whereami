@@ -18,7 +18,9 @@ status line shows the place and Remote Control, and `/whereami` prints all of it
 Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
 place on its color, the session's link in the same color, and a **Go local** or **Go cloud**
 button that puts the command in the reply box. Under the reply box, a thin, half-transparent
-strip takes the same color: amber in the cloud, green on your machine.
+strip takes the same color: amber in the cloud, green on your machine. The pane opens 24
+columns wide, the narrowest Claude Code docks a pane; the **Pane width** setting (in the plugin's
+settings) opens it wider. A width you drag it to wins.
 
 A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
 draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a
