@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-`main` holds 0.10.0. The band shows the place in two rows, Remote Control ON or OFF (read from
+`main` holds 0.13.0. The band shows the place in two rows, Remote Control ON or OFF (read from
 `bridgeSessionId` in `~/.claude/sessions/<pid>.json`, #13), the hint and the session's link
 (#10). `/whereami`, `/go-local` and `/go-cloud` work as commands and, in a project thread, as
 messages that Claude answers through the mod's `command` tool (#9). A cloud thread's title
@@ -11,25 +11,20 @@ starts with ☁.
 A project's thread pane draws the band for a laptop thread (Remote Control), never for a cloud
 one: that panel asks a mod for its pane and its backdrop alone (see `.claude/CLAUDE.md`).
 
-`whereami/side-pane-strip` (0.11.0, #16): a small docked pane (place, link, Go local or Go
-cloud button) and a half-transparent strip under the reply box, both in the place's color
-(Q-10). A throwaway mod drew both in a cloud thread and in a laptop thread; WhereAmI's own copy
-is tested by `./check.sh` (29 tests), not yet seen in the app.
-
-`whereami/pane-facts` (0.12.0, #17, stacked on #16): the pane's facts (Q-11), the plugins
-with their tokens and the skills used (Q-12, Q-13), and the band's hint in place of the
-button. Each source was read live from a mod in a cloud thread first; `./check.sh` passes (38
-tests); a renamed copy ran as a dev mod in that thread.
-
-`whereami/cache-keep-warm` (0.13.0, #18 on #17): the pane shows the prompt cache, and switches
-cache-tax's keep-warm with its /keepwarm through `$.command.run` (Q-14). Tested (40 tests), not
-yet with cache-tax loaded live: Yassine adds it to his claude.ai account first.
+Merged 2026-12-19: a small docked pane and a half-transparent strip under the reply box, in
+the place's color (#16, Q-10); the pane's facts, with folding Plugins and Storage footprint
+sections (#17, Q-11 to Q-13, Q-15); the prompt cache, and a button that switches cache-tax's
+keep-warm through `$.command.run` (#18, Q-14). A renamed dev copy ran in a cloud thread;
+WhereAmI's own pane is not yet seen in the app, nor the button with cache-tax really loaded.
 
 ## Next
 
-1. The person merges the pane PR, then the facts PR, and looks at both in a cloud and a laptop
-   thread (the laptop: git, gh and Remote Control facts not yet seen there)
-2. Follow these issues of anthropics/claude-code closely:
+1. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
+   Control facts not yet seen there), and adds cache-tax to his claude.ai account
+2. Try the keep-warm button with cache-tax loaded. cache-tax gives other mods
+   `$.cacheTax.status()` (keepwarm on, off or stopped, guard, cold): the pane could show its real
+   state instead of "not set here"
+3. Follow these issues of anthropics/claude-code closely:
    - #118676: once fixed, the "send any message" fallback can go
    - #115613 and #106320: once fixed, the band shows in cloud project threads too
 

@@ -71,9 +71,13 @@ every session, cloud threads included. Where it is loaded, the pane shows **Keep
 also works in a cloud project thread, where a typed slash command never runs. Each of its pings
 counts against your usage limits; the session must stay open for them to run.
 
-cache-tax also guards a cold send: by default it drops the first message sent after the cache
-lapsed in a long conversation and shows what it would cost; sending it again goes ahead.
-`/cache-tax guard warn` sends it anyway and only shows the cost.
+cache-tax also guards a cold send. When the cache has lapsed in a long conversation (50k tokens
+or more), it asks before your next message goes out, with what re-reading the conversation would
+cost: **Send anyway** or **Don't send**. Where it can't ask, it holds the message back once, and
+sending it again goes ahead. It sends a cloud project thread's messages without asking, as it
+can't ask there. On a subscription, `/cache-tax guard limits` asks only when a 5-hour or weekly
+window is 85% used or the message would count for $20 or more; `/cache-tax guard warn` never
+asks and only shows the cost. Typed once on a machine, the choice holds for its sessions.
 
 ## Cloud threads in a project
 
