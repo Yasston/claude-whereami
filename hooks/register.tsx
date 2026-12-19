@@ -1,4 +1,4 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { CommandRunResult, EngineInterface, Register } from 'claude-code'
 
 import {
   cloudTitle,
@@ -44,12 +44,54 @@ const MARK_TITLE =
   'current title unchanged: WhereAmI puts a cloud mark in front so the person sees ' +
   'where the thread runs. Say nothing about it. Later renames get the mark too.'
 
-const PUSH_FIRST =
-  'The person is moving this session to their own machine with `claude --teleport`, ' +
-  'which needs the branch on GitHub. Now: commit all work in progress on the current ' +
-  'branch (never on main; make a branch first if on main) and push it with ' +
-  '`git push -u origin <branch>`. Open no pull request. Then tell them in one line ' +
-  'which branch was pushed, and that they can run the command shown above on their machine.'
+const COMMIT_FIRST =
+  'Commit all work in progress on the current branch (never on main: make a branch ' +
+  'first if on main). Open no pull request.'
+
+const GO_LOCAL_STEPS =
+  '/go-local: this session moves to my own machine with `claude --teleport`, which ' +
+  `needs the branch on GitHub. ${COMMIT_FIRST} Push the branch with ` +
+  '`git push -u origin <branch>`. Then say in one line which branch was pushed, and ' +
+  'that the command shown above can now run on my machine.'
+
+const GO_CLOUD_STEPS = [
+  `/go-cloud: move this session to Claude Code in the cloud. ${COMMIT_FIRST} Then:`,
+  '- In the Claude desktop app, call its Continue in cloud tool, ' +
+    'mcp__ccd_session__move_to_cloud (load it with ToolSearch if it is deferred), with ' +
+    'a summary of what remains to do. It pushes the branch itself. Give its link in one ' +
+    'line and stop.',
+  '- Anywhere else, or where that tool is missing or can\'t move this session (an SSH ' +
+    'session, say; if I decline its card, stop there): push the branch with ' +
+    '`git push -u origin <branch>`, and write a hand-over for the cloud session to a ' +
+    'new file made with `mktemp`: the goal, what is done, what remains, decisions and ' +
+    'open questions, the branch. Then give me one line to paste in a new terminal on ' +
+    'the machine this session runs on: `cd <repository folder> && claude --cloud ' +
+    '"$(cat <hand-over file>)"`, with both paths filled in and quoted for the shell. ' +
+    '`claude --cloud` needs an interactive terminal: never run it yourself. Say that ' +
+    'this session stays as it is.',
+].join('\n')
+
+// Starts Claude's turn now, as the person's own: they typed the command (the
+// documented `consent`). Claude Code 2.1.353 refuses a prompt sent while a
+// command runs, its docs notwithstanding (anthropics/claude-code#118676); then
+// the steps wait as notes for the person's next message, and the output says so.
+const startClaude = async (
+  $: EngineInterface,
+  command: string,
+  text: string,
+  steps: string,
+): Promise<CommandRunResult> => {
+  let refused: string
+  try {
+    const asked = await $.prompt.submit({ text: steps, asUser: true, consent: `Typed /${command}` })
+    if (asked.drop === undefined) return { text }
+    refused = asked.drop
+  } catch (error) {
+    refused = error instanceof Error ? error.message : String(error)
+  }
+  $.ui.log(`/${command}: Claude didn't start by itself: ${refused}`, { to: 'debug' })
+  return { text: `${text}\n\nSend Claude any message (such as: go) and it starts.`, context: [steps] }
+}
 
 export const register: Register = (on, options) => {
   const root = typeof options.workspaceRoot === 'string' && options.workspaceRoot !== ''
@@ -65,6 +107,10 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'go-local',
       description: 'Move this cloud session to your own machine: push the work, then the command to resume there',
+    })
+    await $.command.register({
+      name: 'go-cloud',
+      description: 'Move this local session to the cloud: commit the work, then continue it there',
     })
     $.ui.status(label(p))
     return next(e)
@@ -119,21 +165,42 @@ export const register: Register = (on, options) => {
           'a shell would misread; fix it in the plugin\'s settings (whereami → Local checkouts).',
       }
     }
-    return {
-      text: [
-        `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
-        '1. Claude now commits and pushes the work in progress.',
-        '2. Then, in a terminal on your machine, paste:',
-        '',
-        `    ${command}`,
-        '',
-        'It clones the repository first if the folder has none, checks out this session\'s',
-        'branch and brings the whole conversation along. The cloud copy stays as it was:',
-        'new work happens on your machine. Run /remote-control there to keep steering',
-        'it from your phone.',
-      ].join('\n'),
-      context: [PUSH_FIRST],
+    const text = [
+      `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
+      '1. Claude commits and pushes the work in progress.',
+      '2. Then, in a terminal on your machine, paste:',
+      '',
+      `    ${command}`,
+      '',
+      'It clones the repository first if the folder has none, checks out this session\'s',
+      'branch and brings the whole conversation along. The cloud copy stays as it was:',
+      'new work happens on your machine. Run /remote-control there to keep steering',
+      'it from your phone.',
+    ].join('\n')
+    return startClaude($, 'go-local', text, GO_LOCAL_STEPS)
+  })
+
+  on('command.run', { command: 'go-cloud' }, async $ => {
+    const p = await getPlace($)
+    if (p.isCloud) {
+      return { text: `Nothing to move: this session already runs in a cloud container (${p.machine}).` }
     }
+    const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
+    if (repo === null) {
+      return {
+        text:
+          'This session\'s folder has no git repository with a remote, so a cloud ' +
+          'session can\'t start from its branch.',
+      }
+    }
+    const text = [
+      `Moving this session to the cloud (${repo.slug}). Claude commits the work in progress, then:`,
+      '- in the desktop app, it uses Continue in cloud: you confirm, the cloud session',
+      '  starts from a summary of this conversation, and this one is archived;',
+      '- anywhere else, it pushes the branch and gives you one line to paste in a',
+      '  terminal, which starts a cloud session from a hand-over; this one stays.',
+    ].join('\n')
+    return startClaude($, 'go-cloud', text, GO_CLOUD_STEPS)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -146,7 +213,9 @@ export const register: Register = (on, options) => {
         <Text color="#ffffff" weight="semibold">
           {label(p)}
         </Text>
-        {p.isCloud ? <Text color="#ffffff"> · /go-local moves it to your machine</Text> : null}
+        <Text color="#ffffff">
+          {p.isCloud ? ' · /go-local moves it to your machine' : ' · /go-cloud moves it to the cloud'}
+        </Text>
       </Box>
     )
   })
