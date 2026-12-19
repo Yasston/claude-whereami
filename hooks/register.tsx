@@ -10,6 +10,7 @@ import {
   remoteControlLabel,
   repoFromRemote,
   sessionLink,
+  sessionName,
   statusText,
 } from './place'
 import type { Place } from './place'
@@ -250,10 +251,10 @@ const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> 
     if (!(await $.session.surfaces()).includes('desktop')) return
     const repo = await $.session.repo()
     const root = repo?.root ?? null
-    const quick = await readQuick($, root, (await getPlace($)).isCloud)
-    const slow = isSlow
-      ? await readSlow($, root, repoFromRemote(repo?.remote ?? null)?.slug ?? null, quick.git?.branch ?? null)
-      : {}
+    const p = await getPlace($)
+    const quick = await readQuick($, root, p.isCloud)
+    const slug = repoFromRemote(repo?.remote ?? null)?.slug ?? null
+    const slow = isSlow ? await readSlow($, root, slug, quick.git?.branch ?? null, sessionName(p.sessionId)) : {}
     facts = { ...facts, ...quick, ...slow }
     $.ui.invalidate('ui.render')
   } catch (error) {

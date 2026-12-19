@@ -320,7 +320,7 @@ const commandOutput = (argv: readonly string[]): string => {
 }
 
 test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk and the container', async ($, on) => {
-  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC' })
   const now = Date.parse('2026-12-19T10:00:00Z')
   mock.clock(on, { now })
   on('session.repo', () => ({
@@ -346,6 +346,19 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
     ],
   }))
   on('fs.read', (_, e) => ({ value: e.path === '/proc/uptime' ? '2520.5 100.0\n' : '' }))
+  const wake = (name: string, session: string) =>
+    ({ name, enabled: true, persistent_session_id: session, next_run_at: '2026-12-19T10:12:00Z' })
+  on('mcp.call', (_, e) => ({
+    value: {
+      isError: false,
+      content: [{
+        type: 'text',
+        text: e.tool !== 'list_triggers' ? '' : JSON.stringify({
+          data: [wake('Check the deploy again', 'session_01AbC'), wake('Another thread', 'session_09Zz')],
+        }),
+      }],
+    },
+  }))
   on('process.run', (_, e) => ({
     value: { exitCode: 0, stdout: commandOutput(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }))
@@ -364,13 +377,15 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
     '5-hour 10% · resets in 4 h', 'Weekly 92% · resets in 1 d 14 h',
     '$15.57 · 1 h 12 min',
     'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
+    'Reminder: Check the deploy again · in 12 min',
     'Repository 1.4 MB', "Claude's files 10 MB",
     '8.8 GB used · 60 GB left', 'Up 42 min',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#b45309')
-  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://github.com/acme/app/pull/16')
+  expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
   await ui.unmount()
 })
 

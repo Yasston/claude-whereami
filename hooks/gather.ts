@@ -14,6 +14,9 @@ export type TurnEnd = {
   reminders: readonly string[]
 }
 
+/** A wake scheduled for this cloud session on claude.ai (send_later, a scheduled task). */
+export type Scheduled = { name: string; at: number }
+
 export type Facts = TurnEnd & {
   git: Git | null
   pr: Pr | null
@@ -21,11 +24,12 @@ export type Facts = TurnEnd & {
   model: string | null
   agents: readonly AgentInfo[]
   disk: { repo: number; claude: number } | null
+  scheduled: readonly Scheduled[]
   container: { used: number; available: number; upMs: number } | null
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], disk: null, container: null,
+  git: null, pr: null, usage: null, model: null, agents: [], disk: null, scheduled: [], container: null,
   effort: null, tasks: [], reminders: [],
 }
 
@@ -88,13 +92,29 @@ async function readPr($: EngineInterface, slug: string, branch: string): Promise
   }
 }
 
-/** The slow facts, read every two minutes: the pull request, and the disk footprint. */
+/**
+ * The wakes claude.ai holds for this cloud session (`session_...`), through
+ * the claude-code-remote server a cloud session has; none elsewhere.
+ */
+async function readScheduled($: EngineInterface, session: string): Promise<Scheduled[]> {
+  const listed = await $.mcp.call('claude-code-remote', 'list_triggers', {})
+  const data: unknown = (JSON.parse(listed.content[0]?.text ?? '{}') as { data?: unknown }).data
+  if (!Array.isArray(data)) return []
+  return data.flatMap((entry: { name?: unknown; enabled?: unknown; persistent_session_id?: unknown; next_run_at?: unknown }) =>
+    entry.enabled === true && entry.persistent_session_id === session &&
+    typeof entry.name === 'string' && typeof entry.next_run_at === 'string'
+      ? [{ name: entry.name, at: Date.parse(entry.next_run_at) }]
+      : [])
+}
+
+/** The slow facts, read every two minutes: the pull request, the disk footprint, the cloud's wakes. */
 export async function readSlow(
   $: EngineInterface,
   root: string | null,
   slug: string | null,
   branch: string | null,
-): Promise<Pick<Facts, 'pr' | 'disk'>> {
+  session: string | null,
+): Promise<Pick<Facts, 'pr' | 'disk' | 'scheduled'>> {
   const transcript = await settle(async () => (await $.session.info()).transcriptPath, '')
   const claudeDir = transcript.slice(0, transcript.lastIndexOf('/'))
   const repo = root === null ? null : await run($, ['du', '-sk', root])
@@ -102,6 +122,7 @@ export async function readSlow(
   return {
     pr: slug === null || branch === null ? null : await settle(() => readPr($, slug, branch), null),
     disk: repo === null && claude === null ? null : { repo: parseDu(repo ?? ''), claude: parseDu(claude ?? '') },
+    scheduled: session === null ? [] : await settle(() => readScheduled($, session), []),
   }
 }
 

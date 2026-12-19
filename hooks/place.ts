@@ -88,7 +88,12 @@ export const cloudTitle = (title: string): string => {
 export const isRenameThread = (tool: string): boolean => /^mcp__.+__rename_thread$/.test(tool)
 
 /** The session's page on claude.ai, which opens in place in the desktop app. */
-export const sessionLink = (sessionId: string | null): string | null => {
+export const sessionName = (sessionId: string | null): string | null => {
   const match = sessionId === null ? null : /^(?:cse|session)_([A-Za-z0-9]+)$/.exec(sessionId)
-  return match === null ? null : `https://claude.ai/code/session_${match[1]}`
+  return match === null ? null : `session_${match[1]}`
+}
+
+export const sessionLink = (sessionId: string | null): string | null => {
+  const name = sessionName(sessionId)
+  return name === null ? null : `https://claude.ai/code/${name}`
 }

@@ -77,6 +77,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
     ...f.agents.map(agent => line(`Agent: ${agent.description}`)),
     ...f.tasks.map(task => line(`Task: ${task}`)),
     ...f.reminders.map(reminder => line(`Reminder: ${reminder}`)),
+    ...f.scheduled.map(wake => line(`Reminder: ${wake.name} · in ${span(wake.at - now)}`)),
   ]
   sections.push(section(ui, 'Agents, tasks and reminders', work.length === 0 ? [line('None')] : work))
 
