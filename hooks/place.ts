@@ -26,6 +26,10 @@ export const placeHint = (p: Place, isRemoteControlOn: boolean): string =>
     ? '/go-local to move to your machine'
     : `${remoteControlLabel(isRemoteControlOn)} · /go-cloud to move to cloud`
 
+/** The pane's shorter hint, one row each, so its small band leaves room for the place. */
+export const paneHint = (p: Place, isRemoteControlOn: boolean): string[] =>
+  p.isCloud ? ['/go-local to move'] : [remoteControlLabel(isRemoteControlOn), '/go-cloud to move']
+
 /** The status line: where the session runs and, on your machine, Remote Control. */
 export const statusText = (p: Place, isRemoteControlOn: boolean): string =>
   p.isCloud ? label(p) : `${label(p)} · ${remoteControlLabel(isRemoteControlOn)}`
