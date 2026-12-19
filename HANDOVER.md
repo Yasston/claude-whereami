@@ -21,6 +21,10 @@ with their tokens and the skills used (Q-12, Q-13), and the band's hint in place
 button. Each source was read live from a mod in a cloud thread first; `./check.sh` passes (38
 tests); a renamed copy ran as a dev mod in that thread.
 
+`whereami/cache-keep-warm` (0.13.0, #18 on #17): the pane shows the prompt cache, and switches
+cache-tax's keep-warm with its /keepwarm through `$.command.run` (Q-14). Tested (40 tests), not
+yet with cache-tax loaded live: Yassine adds it to his claude.ai account first.
+
 ## Next
 
 1. The person merges the pane PR, then the facts PR, and looks at both in a cloud and a laptop
@@ -35,7 +39,6 @@ tests); a renamed copy ran as a dev mod in that thread.
 - `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since 0.6.0: not run yet
 - The strip is the whole backdrop: another plugin's theme replaces it
 - No formatter or linter in `check.sh`: adding one is a new dependency, to ask first
-- No plugin icon: only Anthropic's plugin directory asks for one
 
 ## The laptop
 

@@ -32,7 +32,9 @@ nothing to show:
   its checks (through `gh`, where it is installed and signed in)
 - **Context:** how full the context window is, the model and the effort
 - **Usage limits:** the 5-hour and weekly limits, with when each resets
-- **Session:** its cost so far (Claude Code's estimate) and how long it has run
+- **Session:** its cost so far (Claude Code's estimate) and how long it has run; whether Claude's
+  prompt cache is warm and when it lapses, or how many tokens a cold one makes the next message
+  send again; and the keep-warm, where it is on
 - **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
   prompts and, in a cloud session, the wakes claude.ai holds for it
 - **Plugins** (folds; closed, it shows how many and their total): each plugin you added that
@@ -53,6 +55,25 @@ storage and the plugins every two minutes, only while the desktop app draws.
 A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
 draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a
 theme from another plugin replaces it.
+
+## Keeping the cache warm
+
+Claude caches the conversation for an hour after each request (on a subscription, within its
+included usage). Come back later and your next message sends the whole conversation again, at a
+higher rate and against your usage limits. The pane's Session section says whether the cache is
+warm and when it lapses, or how many tokens a cold one makes the next message send again.
+
+WhereAmI doesn't keep the cache warm itself: [cache-tax](https://github.com/karanb192/cache-tax)
+(MIT, by Karan Bansal) does, a plugin of its own that its author keeps up to date. Add it to your
+claude.ai account (marketplace `karanb192/claude-code-mods`, plugin `cache-tax`) so it loads in
+every session, cloud threads included. Where it is loaded, the pane shows **Keep warm
+(cache-tax)** with a button that runs its `/keepwarm` (6 hours) or `/keepwarm off` for you, which
+also works in a cloud project thread, where a typed slash command never runs. Each of its pings
+counts against your usage limits; the session must stay open for them to run.
+
+cache-tax also guards a cold send: by default it drops the first message sent after the cache
+lapsed in a long conversation and shows what it would cost; sending it again goes ahead.
+`/cache-tax guard warn` sends it anyway and only shows the cost.
 
 ## Cloud threads in a project
 

@@ -1,7 +1,8 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { NO_PLUGIN, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import { NO_PLUGIN, cacheLine, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
 import type { Facts, Storage } from './gather'
+import type { KeepWarmState } from '../types'
 import { labelRows } from './place'
 import type { Place } from './place'
 
@@ -15,6 +16,9 @@ const HIGH = '#b91c1c'
 
 /** The pane's links and levels: one blue wherever the session runs, apart from the place's amber and green. */
 export const ACCENT = '#3b82f6'
+
+/** cache-tax's keep-warm as last switched from the pane, and the switch. */
+export type KeepWarm = { state: KeepWarmState; turn: (isOn: boolean) => Promise<unknown> }
 
 /** Which folding sections are open, and how to open or close one. */
 export type Fold = { open: ReadonlySet<string>; toggle: (title: string) => Promise<unknown> }
@@ -63,8 +67,8 @@ const level = ({ Box }: Ui, percent: number) => (
 )
 
 /** The pane's facts, section by section; a section with nothing to show is left out. */
-export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold): RenderNode[] => {
-  const { Link, Text } = ui
+export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: KeepWarm): RenderNode[] => {
+  const { Box, Button, Link, Text } = ui
   const line = (text: string) => <Text size="footnote" wrap="truncate">{text}</Text>
   const sections: (RenderNode | null)[] = []
 
@@ -94,7 +98,22 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold): RenderN
 
   if (f.usage !== null) {
     const cost = f.usage.cost === undefined ? '' : `$${f.usage.cost.usd.toFixed(2)} · `
-    sections.push(section(ui, 'Session', [line(`${cost}${span(now - f.usage.startedAt)}`)]))
+    const cache = f.usage.promptCache
+    sections.push(section(ui, 'Session', [
+      line(`${cost}${span(now - f.usage.startedAt)}`),
+      ...(cache === undefined ? [] : [line(cacheLine(cache, now))]),
+      ...(f.plugins.some(plugin => plugin.name === 'cache-tax')
+        ? [
+            <Box gap={1} alignItems="center" key="keep-warm">
+              <Box flexGrow={1}>{line(`Keep warm (cache-tax): ${warm.state === null ? 'not set here' : warm.state.isOn ? 'on' : 'off'}`)}</Box>
+              <Button key="keep-warm" onPress={() => warm.turn(warm.state?.isOn !== true)}>
+                {warm.state?.isOn === true ? 'Turn off' : 'Turn on'}
+              </Button>
+            </Box>,
+            ...(warm.state === null || warm.state.text === '' ? [] : [<Text size="caption" dimColor wrap="truncate">{warm.state.text}</Text>]),
+          ]
+        : [<Text size="caption" dimColor>Keep warm: add cache-tax to your claude.ai account</Text>]),
+    ]))
   }
 
   const work = [

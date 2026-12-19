@@ -62,6 +62,12 @@ export const modelName = (id: string): string => {
 export const tokens = (n: number): string =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${+(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${n}`
 
+/** The prompt cache: "Cache warm · lapses in 42 min", or what a cold one costs the next message. */
+export const cacheLine = (cache: { isWarm: boolean; expiresAt?: number; recacheTokens?: number }, now: number): string =>
+  cache.isWarm && cache.expiresAt !== undefined
+    ? `Cache warm · lapses in ${span(cache.expiresAt - now)}`
+    : `Cache cold${cache.recacheTokens === undefined ? '' : ` · next message re-sends ${tokens(cache.recacheTokens)}`}`
+
 const LIMITS: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', spend_limit: 'Spend' }
 
 /** One usage limit: "5-hour 10% · resets in 4 h". Relative, as the session may not know the person's time zone. */

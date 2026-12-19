@@ -348,6 +348,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
         { kind: 'seven_day', percentUsed: 92, resetsAt: '2026-12-21T00:00:00Z' },
       ],
       cost: { usd: 15.566 },
+      promptCache: { isWarm: true, expiresAt: now + 42 * 60_000, ttl: '1h', recacheTokens: 138_900 },
     },
   }))
   // The engine's plugin list; the pane's own state goes on to the kit's.
@@ -416,7 +417,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
     'feature/x', '2 changed files · 2 commits not pushed',
     '21% of 1M', 'Opus 5.5 · effort high',
     '5-hour 10% · resets in 3 h 58 min', 'Weekly 92% · resets in 1 d 13 h',
-    '$15.57 · 1 h 12 min',
+    '$15.57 · 1 h 12 min', 'Cache warm · lapses in 40 min',
     '   finance:audit · ≈1.7k',
     'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
     'Reminder: Check the deploy again · in 10 min',
@@ -428,6 +429,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /cc-plugin-verbs|broken/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Temporary files/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Keep warm: add cache-tax to your claude.ai account' })).toBeDefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#3b82f6')
   expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
@@ -445,6 +447,48 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   expect(await ui.find({ type: 'Text', text: /Storage footprint/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'Container' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
+  await ui.unmount()
+})
+
+// Stands for cache-tax's /keepwarm: records the runs and answers as it does.
+const keepWarmRuns = (on: TestOn) => {
+  const runs: string[] = []
+  on('command.run', { command: 'keepwarm' }, (_, e) => {
+    runs.push(e.args)
+    return { text: e.args === 'off' ? 'keepwarm is off' : 'keepwarm on for 6h00m, a ping 50m after each idle stretch' }
+  })
+  return runs
+}
+
+test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const clock = mock.clock(on)
+  on('session.repo', () => ({ value: null }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('session.usage', (_, e) => ({
+    value: {
+      startedAt: clock.now(),
+      context: { tokens: 1000, window: 200_000, percent: 1, breakdown: e.breakdown === undefined ? undefined : { mcpTools: [] } as unknown as SessionContextBreakdown },
+      rateLimits: [],
+      promptCache: { isWarm: true, expiresAt: clock.now() + 3_600_000, ttl: '1h' } as const,
+    },
+  }))
+  on('state.get', (_, e, next) => {
+    const { plugin, key } = e as { plugin: string; key: string }
+    if (plugin !== 'engine' || key !== 'plugins') return next(e)
+    return { value: { version: 1, value: [{ name: 'cache-tax', scope: 'synced', state: 'enabled' }] } } as unknown as ReturnType<typeof next>
+  })
+  const runs = keepWarmRuns(on)
+  await startWith($, on, ['desktop'])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: 'Cache warm · lapses in 1 h' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): not set here' })).toBeDefined()
+  await ui.press({ key: 'keep-warm' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): on' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^keepwarm on for 6h00m/ })).toBeDefined()
+  await ui.press({ key: 'keep-warm' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): off' })).toBeDefined()
+  expect(runs).toEqual(['', 'off'])
   await ui.unmount()
 })
 

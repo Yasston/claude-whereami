@@ -19,6 +19,7 @@ import type { Place } from './place'
 import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
 import type { Facts } from './gather'
 import { ACCENT, factSections, placeRows } from './pane'
+import type { KeepWarmState } from '../types'
 import { placeColor, stripScene } from './strip'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
@@ -244,6 +245,17 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
 // The pane's folding sections that are open, by title: closed at first.
 const openSections = atom({ plugin: 'whereami', key: 'open' } as const, [] as string[])
 
+// cache-tax's keep-warm as the pane last switched it this session, with its
+// reply; unknown (null) until then. cache-tax (karanb192/cache-tax) is a plugin
+// of its own: the pane runs its /keepwarm command, which a typed slash command
+// can't do in a cloud project thread.
+const keepWarm = atom({ plugin: 'whereami', key: 'keepWarm' } as const, null as KeepWarmState)
+
+const switchKeepWarm = async ($: EngineInterface, isOn: boolean): Promise<void> => {
+  const reply = (await $.command.run({ command: 'keepwarm', args: isOn ? '' : 'off' })).text ?? ''
+  await update($, keepWarm, () => ({ isOn: isOn && !/is off|takes a window/.test(reply), text: reply }))
+}
+
 // The pane's facts, read only while the desktop app draws: the quick ones every
 // half minute and after each turn, the pull request and the storage footprint
 // every two minutes, and what only a turn's end tells (classic.Stop).
@@ -454,7 +466,10 @@ export const register: Register = (on, options) => {
             <Text color={ACCENT} underline>Open this session</Text>
           </Link>
         )}
-        {factSections(ui, facts, await $.clock.now(), { open, toggle })}
+        {factSections(ui, facts, await $.clock.now(), { open, toggle }, {
+          state: await read($, keepWarm),
+          turn: isOn => switchKeepWarm($, isOn),
+        })}
       </Box>
     )
   })

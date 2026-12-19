@@ -68,3 +68,11 @@ None.
   the wording to "go-local to move", that should give more space to the Thread location".
   Then: "move the "go-to" part a bit to the top right corner ? and expand a bit the left side so
   that it has more place to fit, and should no longer require 3 rows"
+- **Q-14 (2026-12-19) cache-tax keeps the cache warm; WhereAmI shows it and switches it.** The
+  ask: "I want to integrate in my mod the best Claude plugin that allows to do kinda of the same
+  feature as "Cachebeat"". Then: "explore the bundling option, or also the option of its
+  installation like a regular plugin, and we would just display its info on our panel (and a
+  button to Enable/Disable it). I think that would be better, because I want to keep up-to-date
+  with that project without having to do anything about it." Of Cachebeat, cache-tax and
+  WhereAmI's own keep-warm, picked "Install cache-tax, switch it in pane" ("otherwise to go with
+  the cachetax route option A"). WhereAmI's own keep-warm (built first in #18) was dropped

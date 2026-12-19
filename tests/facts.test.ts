@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import { cacheLine, gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
   expect(gitLine(parseGit('# branch.oid abc\n# branch.head new\n'))).toBe('no changes · not pushed')
@@ -68,4 +68,10 @@ test("each plugin counts its skills, its loaded tools, its tools' calls and resu
 
 test('df without its figures reads as nothing', () => {
   expect(parseDf('df: /x: No such file\n')).toBeNull()
+})
+
+test('the cache says when it lapses, or what a cold one costs', () => {
+  expect(cacheLine({ isWarm: true, expiresAt: 42 * 60_000 }, 0)).toBe('Cache warm · lapses in 42 min')
+  expect(cacheLine({ isWarm: false, recacheTokens: 138_900 }, 0)).toBe('Cache cold · next message re-sends 139k')
+  expect(cacheLine({ isWarm: false }, 0)).toBe('Cache cold')
 })

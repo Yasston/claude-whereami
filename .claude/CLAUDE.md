@@ -68,6 +68,13 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   fires after each turn. A cloud session's `send_later` wakes are on claude.ai:
   `$.mcp.call('claude-code-remote', 'list_triggers')`, `persistent_session_id` = `session_<id>`
 - The desktop app's dock ignores `columns` once the person dragged it, and stops at 30
+- `$.model.fork` sends one prompt over the conversation as last sent, adding nothing to it: with
+  no `effort` named it read 138,757 of 138,900 tokens from the cache and moved
+  `promptCache.expiresAt` an hour on (cloud thread). A named effort may rewrite the whole cache.
+  cache-tax keeps the cache warm this way; WhereAmI only switches it (`$.command.run`, which
+  runs a plugin's slash command where typing one can't, as in a cloud project thread)
+- A test's own hooks can't call `$` ops the module doesn't (`$.clock.now` refused): read
+  `mock.clock(on).now()` instead
 - A throwaway mod in the session's dev-mods folder (renamed: commands, section ids) previews a
   change live in a thread; each edit reloads it when the turn ends
 
