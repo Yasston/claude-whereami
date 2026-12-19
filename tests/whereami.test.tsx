@@ -274,8 +274,9 @@ test('in the cloud the pane says CLOUD, with the band\'s hint and the session\'s
   })
   mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: '☁ CLOUD container' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
+  // The place in one row, the hint flush right in its own column.
+  const place = await ui.find({ type: 'Text', text: '☁ CLOUD container (runner-abc)' })
+  expect(place?.props.size).toBe('footnote')
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://claude.ai/code/session_01AbC')
   expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#3b82f6')
   // The hint sits in the band, white on its color.
@@ -289,12 +290,10 @@ test('on the laptop the pane says LOCAL with the band\'s hint, and no link off R
   mock.env(on, { HOSTNAME: 'my-laptop' })
   mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: '💻 LOCAL on my-laptop' }))?.props.size).toBe('footnote')
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: 'Remote Control OFF' }))?.props.size).toBe('caption')
   expect((await ui.find({ type: 'Text', text: '/go-cloud to move' }))?.props.color).toBe('#ffffff')
-  expect((await ui.find({ type: 'Text', text: 'my-laptop' }))?.props.size).toBe('footnote')
   await ui.unmount()
 })
 

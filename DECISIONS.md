@@ -67,7 +67,10 @@ None.
   still too large, too bulky...Can you reduce the font of both blocks a bit further ? Also change
   the wording to "go-local to move", that should give more space to the Thread location".
   Then: "move the "go-to" part a bit to the top right corner ? and expand a bit the left side so
-  that it has more place to fit, and should no longer require 3 rows"
+  that it has more place to fit, and should no longer require 3 rows". Then: "you still have a
+  little space on the right to push the "/go-local part", and expand a bit further the left part
+  (but don't bring it too close to the go local block please, keep that same distance you have
+  now, or about 4 pixels more even."
 - **Q-14 (2026-12-19) cache-tax keeps the cache warm; WhereAmI shows it and switches it.** The
   ask: "I want to integrate in my mod the best Claude plugin that allows to do kinda of the same
   feature as "Cachebeat"". Then: "explore the bundling option, or also the option of its
