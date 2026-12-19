@@ -306,3 +306,42 @@ test('the tool refuses a command that is not one of the three', async ($, on) =>
   expect(answer.isError).toBe(true)
   expect(answer.text).toContain('whereami, go-local, go-cloud')
 })
+
+test('/whereami gives a cloud session its link, from its cse_ id', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'c', CLAUDE_CODE_REMOTE: 'true', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC' })
+  const result = await $.command.run({ ...RUN, command: 'whereami' })
+  expect(result.text).toContain('Open this session: https://claude.ai/code/session_01AbC')
+})
+
+// What Claude Code keeps for a running session, with the Remote Control id when it is on;
+// none, where its file can't be read.
+const sessionRecords = (on: TestOn, records: (object | null)[]) => {
+  const read: string[] = []
+  on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242' } }))
+  on('fs.read', (_, e) => {
+    read.push(e.path)
+    const record = records[read.length - 1] ?? null
+    if (record === null) throw new Error('ENOENT')
+    return { value: JSON.stringify(record) }
+  })
+  return read
+}
+
+test('/whereami on the laptop gives the Remote Control session its link', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop', HOME: '/home/me' })
+  const read = sessionRecords(on, [{ pid: 4242, bridgeSessionId: 'session_01XyZ' }])
+  const result = await $.command.run({ ...RUN, command: 'whereami' })
+  expect(read).toEqual(['/home/me/.claude/sessions/4242.json'])
+  expect(result.text).toContain('Open this session: https://claude.ai/code/session_01XyZ')
+})
+
+test('/whereami on the laptop gives no link without Remote Control, or with an odd id', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop', HOME: '/home/me' })
+  const records = [{ pid: 4242 }, null, { bridgeSessionId: 'session_1;rm -rf' }]
+  sessionRecords(on, records)
+  for (const _ of records) {
+    const result = await $.command.run({ ...RUN, command: 'whereami' })
+    expect(result.text).toContain('LOCAL on my-laptop')
+    expect(result.text).not.toContain('claude.ai')
+  }
+})

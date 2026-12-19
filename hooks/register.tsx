@@ -9,6 +9,7 @@ import {
   remoteControlFromOutput,
   remoteControlLabel,
   repoFromRemote,
+  sessionLink,
   statusText,
 } from './place'
 import type { Place } from './place'
@@ -49,6 +50,24 @@ const showRemoteControl = async ($: EngineInterface, isOn: boolean): Promise<voi
   isRemoteControlOn = isOn
   $.ui.status(statusText(await getPlace($), isOn))
   $.ui.invalidate('ui.render')
+}
+
+// A session on this machine has a claude.ai id only while Remote Control is on,
+// so it is read at each ask. shortcut: the engine has no API for it, so this
+// reads Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
+// "bridgeSessionId"), undocumented; drop it once the engine gives the id.
+const findLink = async ($: EngineInterface, p: Place): Promise<string | null> => {
+  if (p.sessionId !== null) return sessionLink(p.sessionId)
+  try {
+    const pid = (await $.process.hookEnv()).CLAUDE_PID
+    const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await $.env.get('HOME')}/.claude`
+    if (pid === undefined || !/^\d+$/.test(pid)) return null
+    const record: unknown = JSON.parse(await $.fs.read(`${config}/sessions/${pid}.json`))
+    const id = (record as { bridgeSessionId?: unknown } | null)?.bridgeSessionId
+    return typeof id === 'string' ? sessionLink(id) : null
+  } catch {
+    return null
+  }
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -136,10 +155,9 @@ const answerCommand = async (
 ): Promise<Answer> => {
   const p = await getPlace($)
   if (command === 'whereami') {
-    const detail = p.isCloud
-      ? (p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`)
-      : `\n${remoteControlLabel(isRemoteControlOn)}`
-    return { text: `${label(p)}${detail}` }
+    const rc = p.isCloud ? '' : `\n${remoteControlLabel(isRemoteControlOn)}`
+    const link = await findLink($, p)
+    return { text: `${label(p)}${rc}${link === null ? '' : `\nOpen this session: ${link}`}` }
   }
   if (command === 'go-local' && !p.isCloud) {
     return { text: `Nothing to move: this session already runs on ${p.machine}.` }

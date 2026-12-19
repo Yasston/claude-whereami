@@ -6,7 +6,10 @@ A Claude Code plugin that shows, at a glance, where the current session runs:
   it to the cloud
 - **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with `/go-local` to move it to your machine
 
-The same text goes in the status line, and `/whereami` prints it.
+The same text goes in the status line, and `/whereami` prints it, with the session's link
+(`https://claude.ai/code/session_…`) when it has one: a cloud session, or one on your machine
+while Remote Control is on. The link opens the session's own view, in place in the desktop app,
+which is the only way into a project thread's session there.
 
 ## Cloud threads in a project
 
@@ -97,7 +100,9 @@ Put them before any `exit` in the script: lines after it never run.
 ## How it tells
 
 Cloud sessions set `CLAUDE_CODE_REMOTE=true` and name themselves in `CLAUDE_CODE_REMOTE_SESSION_ID`.
-The machine name is `HOSTNAME`, or `/etc/hostname`.
+The machine name is `HOSTNAME`, or `/etc/hostname`. On your machine, the Remote Control id is
+`bridgeSessionId` in Claude Code's own record of the session, `~/.claude/sessions/<pid>.json`:
+undocumented, so a new Claude Code may move it, and `/whereami` then shows no link.
 
 Claude Code tells a plugin nothing of Remote Control, so on your machine WhereAmI shows it on where
 your settings start it (`remoteControlAtStartup`, set in `/config`), then follows what
