@@ -12,7 +12,7 @@ account, which takes up `main` by itself; the CLI's own install was updated with
 
 #8 (0.7.0, merged) adds Remote Control on or off to the band, the status line and `/whereami`
 in local sessions. `./check.sh` passes in a cloud session (16 tests). A project's thread pane
-draws the band for a Remote Control thread, never for a cloud one (the app sends no render).
+draws the band for a Remote Control thread, never for a cloud one (see `.claude/CLAUDE.md`).
 
 #9 (0.8.0, merged): a /command sent to a project thread as a message (always, in a cloud
 thread) never runs; Claude now answers it through the mod's `command` tool (Q-09). Why the
@@ -37,7 +37,9 @@ Seen working in a laptop thread: `/whereami` gave this thread's own link
 
 1. The person tries 0.9.0 in the desktop app, and a command in a cloud thread: the band and its `/go-cloud` hint, no pane,
    `/go-cloud` through Continue in cloud, and whether Claude starts by itself
-2. Follow anthropics/claude-code#118676; once fixed, the "send any message" fallback can go
+2. Follow these issues of anthropics/claude-code closely:
+   - #118676: once fixed, the "send any message" fallback can go
+   - #115613 and #106320: once fixed, the band shows in cloud project threads too
 
 ## Not done or not verified
 

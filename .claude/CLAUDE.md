@@ -37,6 +37,10 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   reported as anthropics/claude-code#118676. `/go-local` and `/go-cloud` try it, then leave
   their steps as notes and ask the person to send any message. Once it is fixed, they start
   Claude by themselves; the fallback can then go
+- **A cloud project thread's panel draws no band.** It asks a mod for its pane and its theme
+  (the backdrop) alone, never for `AbovePrompt`, `BesidePrompt` or tool rows; a laptop thread's
+  panel, over Remote Control, draws them all (throwaway mod, 2026-12-19). Followed as
+  anthropics/claude-code#115613 and anthropics/claude-code#106320
 - **`claude --cloud "<task>"` needs an interactive terminal**: Claude's own shell can't run it,
   so `/go-cloud` in a terminal gives the person a line to paste
 - **A terminal session can't move to the cloud with its conversation** (the CLI handoff is
