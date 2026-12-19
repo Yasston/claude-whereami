@@ -1,4 +1,4 @@
-import type { CommandRunResult, Elements, EngineInterface, Register } from 'claude-code'
+import type { CommandRunResult, EngineInterface, Register } from 'claude-code'
 
 import {
   cloudTitle,
@@ -13,6 +13,9 @@ import {
   statusText,
 } from './place'
 import type { Place } from './place'
+import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
+import type { Facts } from './gather'
+import { factSections, placeRows } from './pane'
 import { placeColor, stripScene } from './strip'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
@@ -225,17 +228,6 @@ const answerCommand = async (
 const PANE = 'whereami'
 const PANE_MIN_COLUMNS = 24
 
-// The place in two rows, white on its color's ground: the band's left, the pane's head.
-const placeRows = ({ Box, Text }: Pick<Elements['desktop'], 'Box' | 'Text'>, p: Place) => {
-  const [where, machine] = labelRows(p)
-  return (
-    <Box flexDirection="column">
-      <Text color="#ffffff" weight="semibold">{where}</Text>
-      <Text color="#ffffff" weight="semibold">{machine}</Text>
-    </Box>
-  )
-}
-
 const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
   try {
     if (!(await $.session.surfaces()).includes('desktop')) return
@@ -243,6 +235,29 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
     if (!opened.isPlaced) $.ui.log(`pane not placed: ${opened.reason}`, { to: 'debug' })
   } catch (error) {
     $.ui.log(`pane not opened: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+  }
+}
+
+// The pane's facts, read only while the desktop app draws: the quick ones every
+// half minute and after each turn, the pull request and the disk footprint
+// every two minutes, and what only a turn's end tells (classic.Stop).
+const QUICK_MS = 30_000
+const SLOW_MS = 120_000
+let facts: Facts = NO_FACTS
+
+const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> => {
+  try {
+    if (!(await $.session.surfaces()).includes('desktop')) return
+    const repo = await $.session.repo()
+    const root = repo?.root ?? null
+    const quick = await readQuick($, root, (await getPlace($)).isCloud)
+    const slow = isSlow
+      ? await readSlow($, root, repoFromRemote(repo?.remote ?? null)?.slug ?? null, quick.git?.branch ?? null)
+      : {}
+    facts = { ...facts, ...quick, ...slow }
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`facts not read: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }
 }
 
@@ -297,13 +312,30 @@ export const register: Register = (on, options) => {
     if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
     await setStrip($)
     await openPane($, paneColumns)
+    $.clock.every(QUICK_MS, () => void refreshFacts($, false))
+    $.clock.every(SLOW_MS, () => void refreshFacts($, true))
+    void refreshFacts($, true)
     return next(e)
   })
 
   on('session.attach', async ($, e, next) => {
     const attached = await next(e)
-    if (e.surface === 'desktop') await openPane($, paneColumns)
+    if (e.surface === 'desktop') {
+      await openPane($, paneColumns)
+      void refreshFacts($, true)
+    }
     return attached
+  })
+
+  on('session.measure', async ($, e, next) => {
+    void refreshFacts($, false)
+    return next(e)
+  })
+
+  on('classic.Stop', async ($, e, next) => {
+    facts = { ...facts, ...readTurnEnd(e) }
+    $.ui.invalidate('ui.render')
+    return next(e)
   })
 
   on('command.run', { command: 'remote-control' }, async ($, e, next) => {
@@ -404,6 +436,7 @@ export const register: Register = (on, options) => {
           label={p.isCloud ? 'Go local' : 'Go cloud'}
           onPress={() => $.prompt.fill({ text: command, mode: 'replace' })}
         />
+        {factSections(ui, facts, await $.clock.now(), color)}
       </Box>
     )
   })

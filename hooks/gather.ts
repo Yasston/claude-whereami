@@ -1,0 +1,117 @@
+import type { AgentInfo, EngineInterface, SessionUsage } from 'claude-code'
+
+import { parseDf, parseDu, parseGit } from './facts'
+import type { Git, Pr } from './facts'
+
+// Reads the pane's facts through Claude Code. Each reader answers null, or
+// nothing, where its source is missing (no repository, no gh, not signed in):
+// the pane then leaves that line out.
+
+/** What a turn's end tells a settings hook, and nothing else does: classic.Stop's input. */
+export type TurnEnd = {
+  effort: string | null
+  tasks: readonly string[]
+  reminders: readonly string[]
+}
+
+export type Facts = TurnEnd & {
+  git: Git | null
+  pr: Pr | null
+  usage: SessionUsage | null
+  model: string | null
+  agents: readonly AgentInfo[]
+  disk: { repo: number; claude: number } | null
+  container: { used: number; available: number; upMs: number } | null
+}
+
+export const NO_FACTS: Facts = {
+  git: null, pr: null, usage: null, model: null, agents: [], disk: null, container: null,
+  effort: null, tasks: [], reminders: [],
+}
+
+const RUNNING = new Set<AgentInfo['status']>(['pending', 'running', 'waiting'])
+
+/** A command's output, or null where it can't start, fails or runs past 20 s. */
+async function run($: EngineInterface, argv: readonly string[], cwd?: string): Promise<string | null> {
+  try {
+    const ran = await $.process.run(argv, { cwd, timeoutMs: 20_000 })
+    return ran.exitCode === 0 ? ran.stdout : null
+  } catch {
+    return null
+  }
+}
+
+const settle = async <T>(read: () => Promise<T>, fallback: T): Promise<T> => {
+  try {
+    return await read()
+  } catch {
+    return fallback
+  }
+}
+
+/** The quick facts, read every half minute and after each turn. */
+export async function readQuick(
+  $: EngineInterface,
+  root: string | null,
+  isCloud: boolean,
+): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'container'>> {
+  const git = root === null ? null : await run($, ['git', 'status', '--porcelain=v2', '--branch'], root)
+  const df = isCloud ? await run($, ['df', '-k', root ?? '/']) : null
+  const uptime = isCloud ? await settle(() => $.fs.read('/proc/uptime'), '') : ''
+  const disk = df === null ? null : parseDf(df)
+  const upSeconds = Number(uptime.split(' ')[0])
+  return {
+    git: git === null ? null : parseGit(git),
+    usage: await settle(() => $.session.usage(), null),
+    model: await settle(() => $.session.model(), null),
+    agents: (await settle(() => $.agent.list(), [])).filter(agent => RUNNING.has(agent.status)),
+    container: disk === null || !Number.isFinite(upSeconds) ? null : { ...disk, upMs: upSeconds * 1000 },
+  }
+}
+
+/** The branch's pull request on GitHub and its checks, through gh; null without one. */
+async function readPr($: EngineInterface, slug: string, branch: string): Promise<Pr | null> {
+  const head = encodeURIComponent(`${slug.split('/')[0]}:${branch}`)
+  const found = await run($, ['gh', 'api', `repos/${slug}/pulls?head=${head}&state=all&per_page=1`,
+    '--jq', '.[0] // empty | [.number, .state, .merged_at, .html_url, .head.sha]'])
+  if (found === null || found.trim() === '') return null
+  const [number, state, mergedAt, url, sha]: unknown[] = JSON.parse(found) as unknown[]
+  if (typeof number !== 'number' || typeof url !== 'string' || typeof sha !== 'string') return null
+  const checks = await run($, ['gh', 'api', `repos/${slug}/commits/${sha}/check-runs?per_page=100`,
+    '--jq', '[.check_runs[] | .conclusion // "pending"]'])
+  const list: unknown = checks === null ? [] : JSON.parse(checks)
+  return {
+    number,
+    url,
+    state: mergedAt !== null ? 'merged' : state === 'open' ? 'open' : 'closed',
+    checks: Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string') : [],
+  }
+}
+
+/** The slow facts, read every two minutes: the pull request, and the disk footprint. */
+export async function readSlow(
+  $: EngineInterface,
+  root: string | null,
+  slug: string | null,
+  branch: string | null,
+): Promise<Pick<Facts, 'pr' | 'disk'>> {
+  const transcript = await settle(async () => (await $.session.info()).transcriptPath, '')
+  const claudeDir = transcript.slice(0, transcript.lastIndexOf('/'))
+  const repo = root === null ? null : await run($, ['du', '-sk', root])
+  const claude = claudeDir === '' ? null : await run($, ['du', '-sk', claudeDir])
+  return {
+    pr: slug === null || branch === null ? null : await settle(() => readPr($, slug, branch), null),
+    disk: repo === null && claude === null ? null : { repo: parseDu(repo ?? ''), claude: parseDu(claude ?? '') },
+  }
+}
+
+/** Reads classic.Stop's input: the effort, background tasks and session reminders. */
+export const readTurnEnd = (e: {
+  effort?: { level: string }
+  background_tasks?: readonly { description: string }[]
+  session_crons?: readonly { prompt: string; recurring: boolean }[]
+}): TurnEnd => ({
+  effort: e.effort?.level ?? null,
+  tasks: (e.background_tasks ?? []).map(task => task.description),
+  reminders: (e.session_crons ?? []).map(cron => cron.prompt),
+})

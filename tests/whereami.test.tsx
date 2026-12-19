@@ -1,4 +1,4 @@
-import type { CommandRunResult } from 'claude-code'
+import type { AgentInfo, CommandRunResult } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
@@ -277,6 +277,7 @@ test('in the cloud the pane says CLOUD, links the session in amber, and fills /g
     filled.push(e.text)
     return { isFilled: true }
   })
+  mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '☁ CLOUD container' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
@@ -290,11 +291,100 @@ test('in the cloud the pane says CLOUD, links the session in amber, and fills /g
 
 test('on the laptop the pane says LOCAL and offers Go cloud, with no link off Remote Control', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
+  mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
   expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go cloud')
+  await ui.unmount()
+})
+
+// Stands for git, gh, du and df on a branch with a pull request.
+const GIT = '# branch.oid abc\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -0\n1 .M N... 100644 100644 100644 a b app.ts\n? new.txt\n'
+const DF = 'Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/vda 264212084 9187808 62892780 13% /\n'
+const PR = '[16,"open",null,"https://github.com/acme/app/pull/16","abc123"]'
+const agent = (id: string, description: string, status: 'running' | 'completed'): AgentInfo => ({
+  id, description, status, type: 'Explore', kind: 'local_agent', taskStatus: status, label: '', startTime: 0,
+  cwd: '/w/app', tokenCount: 0, tokenSamples: [], hasRow: true,
+})
+
+const commandOutput = (argv: readonly string[]): string => {
+  const [command, , target = ''] = argv
+  if (command === 'git') return GIT
+  if (command === 'df') return DF
+  if (command === 'du') return target === '/w/app' ? '1408\t/w/app\n' : '10328\t/c/projects/-w-app\n'
+  if (command === 'gh' && target === 'repos/acme/app/pulls?head=acme%3Afeature%2Fx&state=all&per_page=1') return PR
+  if (command === 'gh' && target.startsWith('repos/acme/app/commits/abc123/')) return '["success","failure","pending"]'
+  return ''
+}
+
+test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk and the container', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  const now = Date.parse('2026-12-19T10:00:00Z')
+  mock.clock(on, { now })
+  on('session.repo', () => ({
+    value: { root: '/w/app', remote: 'https://github.com/acme/app.git', internal: false, name: 'app' },
+  }))
+  on('session.info', () => ({ value: { transcriptPath: '/c/projects/-w-app/s.jsonl' } }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.usage', () => ({
+    value: {
+      startedAt: now - 72 * 60_000,
+      context: { tokens: 210_000, window: 1_000_000, percent: 21 },
+      rateLimits: [
+        { kind: 'five_hour', percentUsed: 10, resetsAt: '2026-12-19T14:00:00Z' },
+        { kind: 'seven_day', percentUsed: 92, resetsAt: '2026-12-21T00:00:00Z' },
+      ],
+      cost: { usd: 15.566 },
+    },
+  }))
+  on('agent.list', () => ({
+    value: [
+      agent('a1', 'Review the diff', 'running'),
+      agent('a2', 'Done already', 'completed'),
+    ],
+  }))
+  on('fs.read', (_, e) => ({ value: e.path === '/proc/uptime' ? '2520.5 100.0\n' : '' }))
+  on('process.run', (_, e) => ({
+    value: { exitCode: 0, stdout: commandOutput(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('classic.Stop', () => ({}))
+  await startWith($, on, ['desktop'])
+  await $.classic.Stop({
+    stop_hook_active: false,
+    effort: { level: 'high' },
+    background_tasks: [{ id: 't1', type: 'shell', status: 'running', description: 'npm test' }],
+    session_crons: [{ id: 'c1', schedule: '0 9 * * *', recurring: true, prompt: 'Check the deploy' }],
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  for (const text of [
+    'feature/x', '2 changed files · 2 commits not pushed',
+    '21% of 1M', 'Opus 5.5 · effort high',
+    '5-hour 10% · resets in 4 h', 'Weekly 92% · resets in 1 d 14 h',
+    '$15.57 · 1 h 12 min',
+    'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
+    'Repository 1.4 MB', "Claude's files 10 MB",
+    '8.8 GB used · 60 GB left', 'Up 42 min',
+  ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
+  const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
+  expect(pr?.props.color).toBe('#b45309')
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://github.com/acme/app/pull/16')
+  await ui.unmount()
+})
+
+test('on the laptop outside a repository, the pane leaves out git, the disk and the container', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  mock.clock(on)
+  on('session.repo', () => ({ value: null }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  await startWith($, on, ['desktop'])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'On disk' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Container' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
   await ui.unmount()
 })
 
