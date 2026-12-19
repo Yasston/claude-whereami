@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import { cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, parseGit, pluginUses, size, span, tokens, workSummary } from '../hooks/facts'
 import type { CacheTaxStatus } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
@@ -44,6 +44,12 @@ test('model ids read as names, and other ids stay as they are', () => {
   expect(modelName('claude-sonnet-4-5-20250929')).toBe('Sonnet 4.5')
   expect(modelName('claude-opus-4-20250514')).toBe('Opus 4')
   expect(modelName('gpt-x')).toBe('gpt-x')
+})
+
+test('agents, tasks and reminders are counted kind by kind', () => {
+  expect(workSummary(0, 0, 0)).toBe('none')
+  expect(workSummary(1, 0, 3)).toBe('1 agent · 3 reminders')
+  expect(workSummary(2, 1, 1)).toBe('2 agents · 1 task · 1 reminder')
 })
 
 test('sizes, spans and windows read short', () => {

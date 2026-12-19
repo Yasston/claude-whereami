@@ -38,7 +38,7 @@ nothing to show:
   also how long its container has run); whether Claude's
   prompt cache is warm and when it lapses, or how many tokens a cold one makes the next message
   send again; and the keep-warm, where it is on
-- **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
+- **Agents, tasks and reminders** (folds; closed, it counts each kind): running agents, background tasks, the session's scheduled
   prompts and, in a cloud session, the wakes claude.ai holds for it
 - **Plugins** (folds; closed, it shows how many and their total): each plugin you added that
   this session loaded, with the tokens it puts in the context: its skills'

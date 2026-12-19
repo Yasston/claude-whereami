@@ -1,6 +1,6 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { NO_PLUGIN, cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import { NO_PLUGIN, cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, prLine, size, span, tokens, workSummary } from './facts'
 import type { Facts, Storage } from './gather'
 import type { KeepWarmState } from '../types'
 import { labelRows } from './place'
@@ -130,7 +130,8 @@ export const factSections = (ui: Ui, f: Facts, isCloud: boolean, now: number, fo
     ...f.reminders.map(reminder => line(`Reminder: ${reminder}`)),
     ...f.scheduled.map(wake => line(`Reminder: ${wake.name} · in ${span(wake.at - now)}`)),
   ]
-  sections.push(section(ui, 'Agents, tasks and reminders', work.length === 0 ? [line('None')] : work))
+  const summary = workSummary(f.agents.length, f.tasks.length, f.reminders.length + f.scheduled.length)
+  sections.push(folding(ui, 'Agents, tasks and reminders', summary, work.length === 0 ? [line('None')] : work, fold))
 
   if (f.plugins.length > 0) {
     const loaded = f.plugins.filter(plugin => plugin.name !== NO_PLUGIN).length

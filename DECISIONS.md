@@ -109,3 +109,6 @@ None.
   project's footprint across threads, he chose "Lasting storage only" over each thread reporting
   its size to the shared folder: the shared folder, this container, and the laptop (seen from a
   laptop thread). Other threads' running containers are not counted
+- **Q-20 (2026-12-19) Agents, tasks and reminders folds too.** "Make the Agents, tasks and
+  reminders section also collapsible. When the section is closed, it should report a count of
+  all."

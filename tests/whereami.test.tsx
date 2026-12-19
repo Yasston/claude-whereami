@@ -282,7 +282,9 @@ test('in the cloud the pane says CLOUD, with the band\'s hint and the session\'s
   // The hint sits in the band, white on its color.
   const hint = await ui.find({ type: 'Text', text: '/go-local to move' })
   expect([hint?.props.color, hint?.props.size]).toEqual(['#ffffff', 'caption'])
-  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  // The only buttons fold sections: none moves the session (Q-13).
+  const buttons = await ui.findAll({ type: 'Button' })
+  expect(buttons.every(button => String(button.key).startsWith('fold:'))).toBe(true)
   await ui.unmount()
 })
 
@@ -412,10 +414,11 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
     '▸ Git', ' · feature/x · 3 changed · 2 to push',
     '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ On this container', ' · 14 MB',
     'On your laptop', '0 KB · none of this session', 'Project files (shared)', '17 MB · every thread of the project',
+    '▸ Agents, tasks and reminders', ' · 1 agent · 1 task · 2 reminders',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'Branch feature/x' })).toBeUndefined()
-  for (const key of ['fold:Git', 'fold:Plugins', 'fold:On this container']) await ui.press({ key })
+  for (const key of ['fold:Git', 'fold:Plugins', 'fold:On this container', 'fold:Agents, tasks and reminders']) await ui.press({ key })
   for (const text of [
     'acme/app', 'Branch feature/x', 'Upstream origin/feature/x', '2 to push',
     '1 staged · 1 modified · 1 untracked', '1 stash', 'Last commit abc1234 · 3 h 2 min ago', 'Fix the export button',
@@ -452,7 +455,7 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^On |Project files/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^Container up/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: ' · none' })).toBeDefined()
   await ui.unmount()
 })
 
