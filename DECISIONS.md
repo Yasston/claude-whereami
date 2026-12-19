@@ -55,6 +55,10 @@ None.
   show me, under plugins, the skills used (and their consumption if possible...)". No button to
   turn a plugin off: Claude advised against it (turning one off leaves it loaded until the
   session restarts, and a cloud container loses the setting)
+- **Q-17 (2026-12-19) The Git section folds, with more detail.** "make the Git section in the
+  side pane collapsible, and maybe make it more detailed". The detail is Claude's choice: the
+  repository, the upstream, what is left to push or pull, the changes by kind, the stashes and
+  the last commit; the header gives the branch, the changes and what is left to push.
 - **Q-16 (2026-12-19) cache-tax comes from Yassine's own copy, which warns of each release.** "I
   changed my mind slightly. For the claude-tax plugin if its licence allows, put it in a public
   repo on Yasston, and I'll add it from there. If you could make sure to also put in place

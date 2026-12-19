@@ -28,7 +28,9 @@ narrower than its own minimum (30 columns in a project thread).
 Below them, the pane shows what it can read of the session, and leaves out a section with
 nothing to show:
 
-- **Git:** the branch, how many files changed, whether it is pushed, and its pull request with
+- **Git** (folds, its header the branch, the changes and what is left to push): the repository,
+  the branch and its upstream, what is left to push or pull, the changes by kind (conflicts,
+  staged, modified, untracked), the stashes, the last commit, and the branch's pull request with
   its checks (through `gh`, where it is installed and signed in)
 - **Context:** how full the context window is, the model and the effort
 - **Usage limits:** the 5-hour and weekly limits, with when each resets

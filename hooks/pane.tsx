@@ -1,6 +1,6 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { NO_PLUGIN, cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import { NO_PLUGIN, cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, prLine, size, span, tokens } from './facts'
 import type { Facts, Storage } from './gather'
 import type { KeepWarmState } from '../types'
 import { labelRows } from './place'
@@ -72,12 +72,14 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
   const line = (text: string) => <Text size="footnote" wrap="truncate">{text}</Text>
   const sections: (RenderNode | null)[] = []
 
-  const git: RenderNode[] = []
-  if (f.git !== null) git.push(line(f.git.branch ?? 'no branch (detached)'), line(gitLine(f.git)))
-  if (f.pr !== null) {
-    git.push(<Link href={f.pr.url}><Text size="footnote" color={ACCENT} underline>{prLine(f.pr)}</Text></Link>)
-  }
-  sections.push(git.length === 0 ? null : section(ui, 'Git', git))
+  const link = (href: string, text: string) => (
+    <Link href={href}><Text size="footnote" color={ACCENT} underline wrap="truncate">{text}</Text></Link>
+  )
+  sections.push(f.git === null ? null : folding(ui, 'Git', gitSummary(f.git), [
+    ...(f.repo === null ? [] : [link(`https://github.com/${f.repo}`, f.repo)]),
+    ...gitRows(f.git, now).map(line),
+    ...(f.pr === null ? [] : [link(f.pr.url, prLine(f.pr))]),
+  ], fold))
 
   const context = f.usage?.context
   const model = [f.model === null ? '' : modelName(f.model), f.effort === null ? '' : `effort ${f.effort}`]
