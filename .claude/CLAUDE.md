@@ -17,12 +17,16 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
 
 - Load the `way-of-working` and `plugin-authoring` skills before changing code
 - `./check.sh` is the one check: `claude plugin validate --strict`, then the tests. On the
-  laptop `claude` is not on the PATH: use the desktop app's own, newest first:
+  laptop, `claude` is the CLI from Anthropic's apt repository (stable channel); the desktop
+  app runs its own, often newer, copy. To check against that one too:
   `CLAUDE=$(ls ~/.config/Claude/claude-code/*/*/claude | sort -V | tail -1) ./check.sh`.
   Node and `tsc` are not installed; validate does the type check
 - Branches `whereami/<topic>`, draft PRs with `gh` (set up on the laptop). Never push to `main`
 - Bump `version` in `.claude-plugin/plugin.json` for any change users see: installed copies
-  update on a new version
+  update on a new version. The desktop app runs the copy synced from the claude.ai account
+  ("Using remote" in `~/.config/Claude/logs/main.log`): it takes up `main` within the hour, with
+  no restart. The CLI runs its own install: `claude plugin marketplace update whereami`, then
+  `claude plugin update whereami@whereami`
 - Never edit the installed copy in `~/.claude/plugins/marketplaces/whereami`
 - Import the plugin's own files without a suffix (`'./place'`): the validator refuses `.ts`
 
@@ -39,9 +43,10 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   one-way). Only the desktop app's Continue in cloud moves one, with a summary; the model
   reaches it as `mcp__ccd_session__move_to_cloud`, in local desktop sessions only
 - **Testing:** the test kit refuses the same submit, so the tests accept either outcome
-  (`stepsSent`). A headless `claude -p` on the laptop isn't signed in (the app signs in its
-  own way): it runs hooks (`--plugin-dir`, `--debug-file`) but no model turn. Rename the copy's
-  plugin first, or it clashes with the installed `whereami`
+  (`stepsSent`). A headless `claude -p --plugin-dir <copy> --debug-file <log>` runs the hooks
+  for real; the apt CLI is signed in, so it can run a model turn too (that uses the plan), while
+  the desktop app's copy run alone is not. Rename the copy's plugin first, or it clashes with
+  the installed `whereami`
 
 ## Records, at the repository's root
 
