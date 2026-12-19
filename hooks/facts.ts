@@ -52,6 +52,11 @@ export const parseGit = (porcelain: string, log = ''): Git => {
 }
 
 const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`
+
+/** How many agents, tasks and reminders there are, kind by kind; "none" for none. */
+export const workSummary = (agents: number, tasks: number, reminders: number): string =>
+  ([[agents, 'agent'], [tasks, 'task'], [reminders, 'reminder']] as const)
+    .filter(([n]) => n > 0).map(([n, word]) => plural(n, word)).join(' · ') || 'none'
 const counts = (parts: readonly (readonly [number, string])[]): string[] =>
   parts.filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}`)
 
