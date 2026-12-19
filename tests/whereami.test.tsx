@@ -459,7 +459,8 @@ const keepWarmRuns = (on: TestOn) => {
   return runs
 }
 
-test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($, on) => {
+// A laptop session with a warm cache and cache-tax among its loaded plugins.
+const withCacheTaxLoaded = (on: TestOn) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
   const clock = mock.clock(on)
   on('session.repo', () => ({ value: null }))
@@ -477,6 +478,10 @@ test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($,
     if (plugin !== 'engine' || key !== 'plugins') return next(e)
     return { value: { version: 1, value: [{ name: 'cache-tax', scope: 'synced', state: 'enabled' }] } } as unknown as ReturnType<typeof next>
   })
+}
+
+test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($, on) => {
+  withCacheTaxLoaded(on)
   const runs = keepWarmRuns(on)
   await startWith($, on, ['desktop'])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
@@ -488,6 +493,37 @@ test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($,
   await ui.press({ key: 'keep-warm' })
   expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): off' })).toBeDefined()
   expect(runs).toEqual(['', 'off'])
+  await ui.unmount()
+})
+
+test('where cache-tax gives its state, the pane shows it all, and the button follows it', async ($, on) => {
+  withCacheTaxLoaded(on)
+  let keepwarm: 'on' | 'off' = 'off'
+  // Stands for cache-tax: its status on $ (engine.create), and its /keepwarm.
+  on('engine.create', async (_, e, next) => ({
+    ...(await next(e)),
+    cacheTax: {
+      status: async () => ({
+        keepwarm, leftMs: keepwarm === 'on' ? 6 * 3_600_000 : 0, always: false, alwaysMs: null, autoWarm: true,
+        guard: 'refuse', guardFloorUsd: null, guardLimits: null, cold: false, cacheTtlMs: 3_600_000,
+        stopped: null, coldWrites: 2, pingSkipped: false, idlePingUsd: null,
+      }),
+    },
+  }))
+  on('command.run', { command: 'keepwarm' }, (_, e) => {
+    keepwarm = e.args === 'off' ? 'off' : 'on'
+    return { text: keepwarm === 'on' ? 'keepwarm on for 6h00m' : 'keepwarm is off' }
+  })
+  await startWith($, on, ['desktop'])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): off' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '▸ cache-tax' })).toBeDefined()
+  await ui.press({ key: 'fold:cache-tax' })
+  expect(await ui.find({ type: 'Text', text: 'Cold message: asks first' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Cold writes this session: 2' })).toBeDefined()
+  await ui.press({ key: 'keep-warm' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): on · 6 h left' })).toBeDefined()
+  expect((await ui.find({ type: 'Button', key: 'keep-warm' }))?.text).toBe('Turn off')
   await ui.unmount()
 })
 

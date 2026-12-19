@@ -160,3 +160,54 @@ export const parseDf = (out: string): { used: number; available: number } | null
 /** The KiB of each folder `du -sk` printed, summed. */
 export const parseDu = (out: string): number =>
   out.split('\n').reduce((sum, line) => sum + (Number(line.split('\t')[0]) || 0), 0)
+
+/**
+ * cache-tax's own state, as its `$.cacheTax.status()` gives it to other mods (2.6.3, its
+ * types/index.d.ts). Our reading of the fields we show, not its contract: WhereAmI doesn't list
+ * cache-tax as a dependency, so it loads without it.
+ */
+export type CacheTaxStatus = {
+  keepwarm: 'on' | 'off' | 'stopped'
+  leftMs: number
+  always: boolean
+  alwaysMs: number | null
+  autoWarm: boolean
+  guard: 'refuse' | 'warn'
+  guardFloorUsd: number | null
+  guardLimits: { reservePercent: number; ceilingUsd: number; fableAndMythos: boolean } | null
+  cold: boolean | null
+  cacheTtlMs: number | null
+  stopped: string | null
+  coldWrites: number
+  pingSkipped: boolean
+  idlePingUsd: number | null
+}
+
+const usd = (n: number): string => `$${n < 10 ? n.toFixed(2) : Math.round(n)}`
+
+/** cache-tax's keep-warm in a few words: "on · 5 h 12 min left", "off", "stopped". */
+export const cacheTaxSummary = (s: CacheTaxStatus): string =>
+  s.keepwarm === 'on' ? `on · ${span(s.leftMs)} left${s.pingSkipped ? ' · paused' : ''}` : s.keepwarm
+
+/** How cache-tax treats a message sent once the cache has gone cold. */
+const guardText = (s: CacheTaxStatus): string => {
+  const limits = s.guardLimits
+  if (s.guard === 'warn') return 'sends it, shows the price'
+  if (limits !== null) {
+    const fable = limits.fableAndMythos ? '' : ', and on every Fable'
+    return `asks at ${limits.reservePercent} % of a plan window left or from ${usd(limits.ceilingUsd)}${fable}`
+  }
+  return s.guardFloorUsd === null ? 'asks first' : `asks from ${usd(s.guardFloorUsd)}`
+}
+
+/** What cache-tax says about this session, one fact a row. */
+export const cacheTaxRows = (s: CacheTaxStatus): string[] => [
+  s.keepwarm === 'stopped' ? `Keep warm: stopped · ${s.stopped ?? 'no reason given'}` : `Keep warm: ${cacheTaxSummary(s)}`,
+  ...(s.pingSkipped ? ['Pings paused at this break\'s spending limit'] : []),
+  `Always: ${s.always && s.alwaysMs !== null ? `on · until ${span(s.alwaysMs)} after the last turn` : 'off'}`,
+  `After a cold write: ${s.autoWarm ? 'keeps warm 3 h by itself' : 'stays off'}`,
+  `Cold message: ${guardText(s)}`,
+  `Cache: ${s.cold === null ? 'unknown' : s.cold ? 'cold' : 'warm'}${s.cacheTtlMs === null ? '' : ` · lasts ${span(s.cacheTtlMs)}`}`,
+  `Cold writes this session: ${s.coldWrites}`,
+  ...(s.idlePingUsd === null || s.idlePingUsd === 0 ? [] : [`Pings this break: ${usd(s.idlePingUsd)}`]),
+]

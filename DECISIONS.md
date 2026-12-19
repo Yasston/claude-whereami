@@ -78,4 +78,6 @@ None.
   button to Enable/Disable it). I think that would be better, because I want to keep up-to-date
   with that project without having to do anything about it." Of Cachebeat, cache-tax and
   WhereAmI's own keep-warm, picked "Install cache-tax, switch it in pane" ("otherwise to go with
-  the cachetax route option A"). WhereAmI's own keep-warm (built first in #18) was dropped
+  the cachetax route option A"). WhereAmI's own keep-warm (built first in #18) was dropped.
+  Reading cache-tax's own state for the pane: "Yes, please do, show as many info as you can,
+  we'll trim later"

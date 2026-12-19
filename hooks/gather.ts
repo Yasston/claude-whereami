@@ -1,7 +1,7 @@
 import type { AgentInfo, EngineInterface, SessionUsage } from 'claude-code'
 
 import { parseDf, parseDu, parseGit, pluginUses } from './facts'
-import type { Git, PluginUse, Pr } from './facts'
+import type { CacheTaxStatus, Git, PluginUse, Pr } from './facts'
 
 // Reads the pane's facts through Claude Code. Each reader answers null, or
 // nothing, where its source is missing (no repository, no gh, not signed in):
@@ -41,11 +41,12 @@ export type Facts = TurnEnd & {
   scheduled: readonly Scheduled[]
   plugins: readonly PluginUse[]
   container: { used: number; available: number; upMs: number } | null
+  cacheTax: CacheTaxStatus | null
 }
 
 export const NO_FACTS: Facts = {
   git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], container: null,
-  effort: null, tasks: [], reminders: [],
+  cacheTax: null, effort: null, tasks: [], reminders: [],
 }
 
 const RUNNING = new Set<AgentInfo['status']>(['pending', 'running', 'waiting'])
@@ -73,7 +74,7 @@ export async function readQuick(
   $: EngineInterface,
   root: string | null,
   isCloud: boolean,
-): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'container'>> {
+): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'container' | 'cacheTax'>> {
   const git = root === null ? null : await run($, ['git', 'status', '--porcelain=v2', '--branch'], root)
   const df = isCloud ? await run($, ['df', '-k', root ?? '/']) : null
   const uptime = isCloud ? await settle(() => $.fs.read('/proc/uptime'), '') : ''
@@ -85,6 +86,21 @@ export async function readQuick(
     model: await settle(() => $.session.model(), null),
     agents: (await settle(() => $.agent.list(), [])).filter(agent => RUNNING.has(agent.status)),
     container: disk === null || !Number.isFinite(upSeconds) ? null : { ...disk, upMs: upSeconds * 1000 },
+    cacheTax: await readCacheTax($),
+  }
+}
+
+/**
+ * cache-tax's state where it is loaded: it adds `cacheTax` to `$` at engine.create. Null without
+ * it, or where its status fails.
+ */
+export async function readCacheTax($: EngineInterface): Promise<CacheTaxStatus | null> {
+  try {
+    // @ts-expect-error: `cacheTax` is typed only for a plugin that lists cache-tax as a dependency,
+    // and a dependency that is off or absent disables its dependent: WhereAmI must load without it.
+    return (await $.cacheTax.status()) as CacheTaxStatus
+  } catch {
+    return null
   }
 }
 
