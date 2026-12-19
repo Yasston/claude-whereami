@@ -69,6 +69,15 @@ Put them before any `exit` in the script: lines after it never run.
 Cloud sessions set `CLAUDE_CODE_REMOTE=true` and name themselves in `CLAUDE_CODE_REMOTE_SESSION_ID`.
 The machine name is `HOSTNAME`, or `/etc/hostname`.
 
+## Developing
+
+```bash
+./check.sh
+```
+
+It validates the mod, failing on any warning, then runs its tests. Where `claude` isn't on your PATH,
+name it: `CLAUDE=/path/to/claude ./check.sh`.
+
 ## Licence
 
 MIT
