@@ -53,7 +53,7 @@ in progress on its branch (never on `main`), then:
   an interactive terminal, so Claude can't run it for you.
 
 The session needs a git repository with a remote. The cloud session runs in your default cloud
-environment and gets the repository's `CLAUDE.md` and settings, not your own (`~/.claude`): to have
+environment and gets the repository's `CLAUDE.md` and settings, not your own (`~/.claude`): for
 WhereAmI there too, see [In cloud sessions](#in-cloud-sessions).
 
 ## Getting Claude going
@@ -83,16 +83,19 @@ Add marketplace with `Yasston/claude-whereami`, then Add plugin.
 
 ### In cloud sessions
 
-A cloud container never sees your machine's settings. To get WhereAmI there too, add these lines to
-your cloud environment's setup script (one environment covers every repository that uses it). For a
-project's cloud threads, that's the environment chosen in Project settings → Environment.
+A cloud container never sees your machine's settings. Plugins added to your claude.ai account do
+reach it: cloud sessions and a project's threads load them by themselves, whatever their
+environment. Add WhereAmI there once (in the desktop app: + next to the prompt box, then Plugins,
+as above), and every cloud session shows where it runs. A project's coordinator, the Claude behind
+the project chat, loads no plugins, so it never shows WhereAmI.
+
+Without the account plugin, add these lines to your cloud environment's setup script instead (one
+environment covers every repository that uses it), before any `exit`: lines after it never run.
 
 ```bash
 claude plugin marketplace add Yasston/claude-whereami
 claude plugin install whereami
 ```
-
-Put them before any `exit` in the script: lines after it never run.
 
 ## How it tells
 
