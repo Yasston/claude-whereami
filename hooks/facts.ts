@@ -68,14 +68,6 @@ export const cacheLine = (cache: { isWarm: boolean; expiresAt?: number; recacheT
     ? `Cache warm · lapses in ${span(cache.expiresAt - now)}`
     : `Cache cold${cache.recacheTokens === undefined ? '' : ` · next message re-sends ${tokens(cache.recacheTokens)}`}`
 
-/** The keep-warm: its beats, and when it stops, or that it waits for the person's next message. */
-export const keepWarmLine = (warm: { until: number; beats: number }, now: number): string => {
-  const beats = warm.beats === 1 ? '1 beat' : `${warm.beats} beats`
-  return warm.until > now
-    ? `Keeping warm · ${beats} · stops in ${span(warm.until - now)}`
-    : `Keep-warm stopped · ${beats} · resumes at your next message`
-}
-
 const LIMITS: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', spend_limit: 'Spend' }
 
 /** One usage limit: "5-hour 10% · resets in 4 h". Relative, as the session may not know the person's time zone. */

@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cacheLine, gitLine, keepWarmLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
-import { nextBeat } from '../hooks/warm'
+import { cacheLine, gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
   expect(gitLine(parseGit('# branch.oid abc\n# branch.head new\n'))).toBe('no changes · not pushed')
@@ -75,15 +74,4 @@ test('the cache says when it lapses, or what a cold one costs', () => {
   expect(cacheLine({ isWarm: true, expiresAt: 42 * 60_000 }, 0)).toBe('Cache warm · lapses in 42 min')
   expect(cacheLine({ isWarm: false, recacheTokens: 138_900 }, 0)).toBe('Cache cold · next message re-sends 139k')
   expect(cacheLine({ isWarm: false }, 0)).toBe('Cache cold')
-  expect(keepWarmLine({ until: 90 * 60_000, beats: 1 }, 0)).toBe('Keeping warm · 1 beat · stops in 1 h 30 min')
-  expect(keepWarmLine({ until: 0, beats: 3 }, 0)).toBe('Keep-warm stopped · 3 beats · resumes at your next message')
-})
-
-test('a beat is due 5 minutes before an hour-long cache lapses, and only before the keep-warm stops', () => {
-  const hour = 3_600_000
-  expect(nextBeat({ isWarm: true, expiresAt: hour, ttl: '1h' }, 2 * hour)).toBe(55 * 60_000)
-  expect(nextBeat({ isWarm: true, expiresAt: hour, ttl: '1h' }, 55 * 60_000)).toBeNull()
-  expect(nextBeat({ isWarm: true, expiresAt: hour, ttl: '5m' }, 2 * hour)).toBeNull()
-  expect(nextBeat({ isWarm: false, ttl: '1h' }, 2 * hour)).toBeNull()
-  expect(nextBeat(undefined, 2 * hour)).toBeNull()
 })

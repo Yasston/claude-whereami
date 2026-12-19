@@ -26,20 +26,6 @@
       "default": 24,
       "min": 24,
       "max": 120
-    },
-    "keepWarm": {
-      "type": "boolean",
-      "title": "Keep the cache warm",
-      "description": "While you're away, renews Claude's prompt cache 5 minutes before it lapses, with a one-dot side request that adds nothing to the conversation, so your next message doesn't re-send it all. Each renewal counts against your usage limits. Only where the cache lives an hour.",
-      "default": false
-    },
-    "keepWarmHours": {
-      "type": "number",
-      "title": "Keep warm for (hours)",
-      "description": "How long after your last message the cache is kept warm.",
-      "default": 8,
-      "min": 1,
-      "max": 24
     }
   }
 }

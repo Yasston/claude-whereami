@@ -19,9 +19,8 @@ import type { Place } from './place'
 import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
 import type { Facts } from './gather'
 import { ACCENT, factSections, placeRows } from './pane'
+import type { KeepWarmState } from '../types'
 import { placeColor, stripScene } from './strip'
-import { keepWarm } from './warm'
-import type { KeepWarm } from './warm'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
 // CLAUDE_CODE_REMOTE_SESSION_ID; a local session, Remote Control included,
@@ -246,6 +245,17 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
 // The pane's folding sections that are open, by title: closed at first.
 const openSections = atom({ plugin: 'whereami', key: 'open' } as const, [] as string[])
 
+// cache-tax's keep-warm as the pane last switched it this session, with its
+// reply; unknown (null) until then. cache-tax (karanb192/cache-tax) is a plugin
+// of its own: the pane runs its /keepwarm command, which a typed slash command
+// can't do in a cloud project thread.
+const keepWarm = atom({ plugin: 'whereami', key: 'keepWarm' } as const, null as KeepWarmState)
+
+const switchKeepWarm = async ($: EngineInterface, isOn: boolean): Promise<void> => {
+  const reply = (await $.command.run({ command: 'keepwarm', args: isOn ? '' : 'off' })).text ?? ''
+  await update($, keepWarm, () => ({ isOn: isOn && !/is off|takes a window/.test(reply), text: reply }))
+}
+
 // The pane's facts, read only while the desktop app draws: the quick ones every
 // half minute and after each turn, the pull request and the storage footprint
 // every two minutes, and what only a turn's end tells (classic.Stop).
@@ -285,27 +295,12 @@ const setStrip = async ($: EngineInterface): Promise<void> => {
   }
 }
 
-/** Arms the keep-warm's next beat; `forMs` after a message, it runs on that long from now. */
-const rewarm = async ($: EngineInterface, warm: KeepWarm | null, forMs: number | null): Promise<void> => {
-  if (warm === null) return
-  try {
-    if (forMs !== null) warm.until = (await $.clock.now()) + forMs
-    await keepWarm($, warm)
-  } catch (error) {
-    $.ui.log(`keep-warm: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
-  }
-}
-
 export const register: Register = (on, options) => {
   const root = typeof options.workspaceRoot === 'string' && options.workspaceRoot !== ''
     ? options.workspaceRoot
     : '$HOME/dev'
   const workspaces = typeof options.workspaces === 'string' ? options.workspaces : ''
   const paneColumns = typeof options.paneWidth === 'number' ? options.paneWidth : PANE_MIN_COLUMNS
-  // The keep-warm, where the setting turns it on: it beats until this many
-  // hours after the person's last message.
-  const warmMs = (typeof options.keepWarmHours === 'number' ? options.keepWarmHours : 8) * 3_600_000
-  const warm: KeepWarm | null = options.keepWarm === true ? { until: 0, beats: 0, timer: null } : null
   on('session.start', async ($, e, next) => {
     const p = await getPlace($)
     await $.command.register({
@@ -341,7 +336,6 @@ export const register: Register = (on, options) => {
     $.clock.every(QUICK_MS, () => void refreshFacts($, false))
     $.clock.every(SLOW_MS, () => void refreshFacts($, true))
     void refreshFacts($, true)
-    void rewarm($, warm, warmMs)
     return next(e)
   })
 
@@ -354,16 +348,8 @@ export const register: Register = (on, options) => {
     return attached
   })
 
-  // After each turn, and each time the cache moves.
   on('session.measure', async ($, e, next) => {
     void refreshFacts($, false)
-    void rewarm($, warm, null)
-    return next(e)
-  })
-
-  // The person's message: the keep-warm runs on until warmMs after it.
-  on('prompt.submit', async ($, e, next) => {
-    void rewarm($, warm, warmMs)
     return next(e)
   })
 
@@ -479,7 +465,10 @@ export const register: Register = (on, options) => {
             <Text color={ACCENT} underline>Open this session</Text>
           </Link>
         )}
-        {factSections(ui, { ...facts, warm: warm === null ? null : { until: warm.until, beats: warm.beats } }, await $.clock.now(), { open, toggle })}
+        {factSections(ui, facts, await $.clock.now(), { open, toggle }, {
+          state: await read($, keepWarm),
+          turn: isOn => switchKeepWarm($, isOn),
+        })}
       </Box>
     )
   })

@@ -429,7 +429,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /cc-plugin-verbs|broken/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Temporary files/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Keep/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Keep warm: add cache-tax to your claude.ai account' })).toBeDefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#3b82f6')
   expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
@@ -450,57 +450,46 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   await ui.unmount()
 })
 
-// Stands for a session whose prompt cache lives an hour from the clock's
-// start, and which a fork renews: records the forks.
-const cacheFor = (on: TestOn, clock: { now: () => number }) => {
-  const start = clock.now()
-  let expiresAt = start + 3_600_000
-  const forks: string[] = []
-  on('session.repo', () => ({ value: null }))
-  on('session.info', () => ({ value: { transcriptPath: '' } }))
-  on('session.usage', () => ({
-    value: {
-      startedAt: start,
-      context: { tokens: 1000, window: 200_000, percent: 1 },
-      rateLimits: [],
-      promptCache: { isWarm: expiresAt > clock.now(), expiresAt, ttl: '1h', recacheTokens: 138_900 } as const,
-    },
-  }))
-  on('model.fork', (_, e) => {
-    forks.push(e.prompt)
-    expiresAt = clock.now() + 3_600_000
-    const usage = { input_tokens: 170, output_tokens: 1, cache_read_input_tokens: 138_757, cache_creation_input_tokens: 0 }
-    return { value: { isAnswered: true, text: '.', usage } as const }
+// Stands for cache-tax's /keepwarm: records the runs and answers as it does.
+const keepWarmRuns = (on: TestOn) => {
+  const runs: string[] = []
+  on('command.run', { command: 'keepwarm' }, (_, e) => {
+    runs.push(e.args)
+    return { text: e.args === 'off' ? 'keepwarm is off' : 'keepwarm on for 6h00m, a ping 50m after each idle stretch' }
   })
-  return forks
+  return runs
 }
 
-test('the keep-warm renews the cache 5 minutes before it lapses, until hours after the last message',
-  { options: { keepWarm: true, keepWarmHours: 1 } }, async ($, on) => {
-    mock.env(on, { HOSTNAME: 'my-laptop' })
-    const clock = mock.clock(on, { now: Date.parse('2026-12-19T10:00:00Z') })
-    const forks = cacheFor(on, clock)
-    await startWith($, on, ['desktop'])
-    await clock.advance(54 * 60_000)
-    expect(forks).toHaveLength(0)
-    await clock.advance(60_000)
-    expect(forks).toHaveLength(1)
-    // The renewed cache would need its next beat after the hour is up: none.
-    await clock.advance(120 * 60_000)
-    expect(forks).toHaveLength(1)
-    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-    expect(await ui.find({ type: 'Text', text: 'Keep-warm stopped · 1 beat · resumes at your next message' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Cache cold · next message re-sends 139k' })).toBeDefined()
-    await ui.unmount()
-  })
-
-test('the keep-warm is off unless the setting turns it on', async ($, on) => {
+test('with cache-tax loaded, the pane turns its keep-warm on and off', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
-  const clock = mock.clock(on, { now: Date.parse('2026-12-19T10:00:00Z') })
-  const forks = cacheFor(on, clock)
+  const clock = mock.clock(on)
+  on('session.repo', () => ({ value: null }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('session.usage', (_, e) => ({
+    value: {
+      startedAt: clock.now(),
+      context: { tokens: 1000, window: 200_000, percent: 1, breakdown: e.breakdown === undefined ? undefined : { mcpTools: [] } as unknown as SessionContextBreakdown },
+      rateLimits: [],
+      promptCache: { isWarm: true, expiresAt: clock.now() + 3_600_000, ttl: '1h' } as const,
+    },
+  }))
+  on('state.get', (_, e, next) => {
+    const { plugin, key } = e as { plugin: string; key: string }
+    if (plugin !== 'engine' || key !== 'plugins') return next(e)
+    return { value: { version: 1, value: [{ name: 'cache-tax', scope: 'synced', state: 'enabled' }] } } as unknown as ReturnType<typeof next>
+  })
+  const runs = keepWarmRuns(on)
   await startWith($, on, ['desktop'])
-  await clock.advance(120 * 60_000)
-  expect(forks).toHaveLength(0)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: 'Cache warm · lapses in 1 h' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): not set here' })).toBeDefined()
+  await ui.press({ key: 'keep-warm' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): on' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^keepwarm on for 6h00m/ })).toBeDefined()
+  await ui.press({ key: 'keep-warm' })
+  expect(await ui.find({ type: 'Text', text: 'Keep warm (cache-tax): off' })).toBeDefined()
+  expect(runs).toEqual(['', 'off'])
+  await ui.unmount()
 })
 
 const BACKDROP = {

@@ -21,9 +21,9 @@ with their tokens and the skills used (Q-12, Q-13), and the band's hint in place
 button. Each source was read live from a mod in a cloud thread first; `./check.sh` passes (38
 tests); a renamed copy ran as a dev mod in that thread.
 
-`whereami/cache-keep-warm` (0.13.0, on #17): the pane shows the prompt cache; a setting keeps
-it warm with a fork 5 minutes before it lapses (Q-14, open). The fork was proven live, the beat
-is tested (42 tests), not yet seen firing live.
+`whereami/cache-keep-warm` (0.13.0, #18 on #17): the pane shows the prompt cache, and switches
+cache-tax's keep-warm with its /keepwarm through `$.command.run` (Q-14). Tested (40 tests), not
+yet with cache-tax loaded live: Yassine adds it to his claude.ai account first.
 
 ## Next
 

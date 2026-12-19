@@ -41,12 +41,10 @@ export type Facts = TurnEnd & {
   scheduled: readonly Scheduled[]
   plugins: readonly PluginUse[]
   container: { used: number; available: number; upMs: number } | null
-  /** The keep-warm, where the setting turns it on. */
-  warm: { until: number; beats: number } | null
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], container: null, warm: null,
+  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], container: null,
   effort: null, tasks: [], reminders: [],
 }
 

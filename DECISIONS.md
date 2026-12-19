@@ -4,12 +4,7 @@ What the person decided, with their own words where they gave them. Newest last.
 
 ## Open
 
-- **Q-14 (2026-12-19) How WhereAmI keeps the cache warm.** "I want to integrate in my mod the
-  best Claude plugin that allows to do kinda of the same feature as "Cachebeat"
-  (https://github.com/ARahim3/cachebeat)". Claude's recommendation, waiting for the person's
-  pick: build it into WhereAmI (a fork over the cached conversation, off by default), rather than
-  bundle Cachebeat (a reply of "." added to the conversation at each beat) or show the cache's
-  expiry alone
+None.
 
 ## Decided
 
@@ -71,3 +66,11 @@ What the person decided, with their own words where they gave them. Newest last.
   Blue chosen by Claude; folding sections start closed (Claude's choice). Then: "this band is
   still too large, too bulky...Can you reduce the font of both blocks a bit further ? Also change
   the wording to "go-local to move", that should give more space to the Thread location"
+- **Q-14 (2026-12-19) cache-tax keeps the cache warm; WhereAmI shows it and switches it.** The
+  ask: "I want to integrate in my mod the best Claude plugin that allows to do kinda of the same
+  feature as "Cachebeat"". Then: "explore the bundling option, or also the option of its
+  installation like a regular plugin, and we would just display its info on our panel (and a
+  button to Enable/Disable it). I think that would be better, because I want to keep up-to-date
+  with that project without having to do anything about it." Of Cachebeat, cache-tax and
+  WhereAmI's own keep-warm, picked "Install cache-tax, switch it in pane" ("otherwise to go with
+  the cachetax route option A"). WhereAmI's own keep-warm (built first in #18) was dropped

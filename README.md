@@ -57,17 +57,22 @@ theme from another plugin replaces it.
 
 ## Keeping the cache warm
 
-Claude caches the conversation for an hour after each request (on plans whose cache lives an
-hour). Come back later and your next message sends the whole conversation again, at a higher
-rate and against your usage limits. Turn on **Keep the cache warm** in the plugin's settings and,
-while you're away, WhereAmI renews the cache 5 minutes before it lapses: a side request asks the
-model for one dot over the cached conversation, which reads the cache, and so renews it, and adds
-nothing to the conversation. It stops **Keep warm for (hours)** after your last message (8 by
-default), and starts again at your next one.
+Claude caches the conversation for an hour after each request (on a subscription, within its
+included usage). Come back later and your next message sends the whole conversation again, at a
+higher rate and against your usage limits. The pane's Session section says whether the cache is
+warm and when it lapses, or how many tokens a cold one makes the next message send again.
 
-Each renewal counts against your usage limits too: it reads the conversation from the cache, at
-API prices a twentieth of what sending it again costs. The session must stay open for it to run:
-a closed app, a sleeping laptop or a stopped container lets the cache lapse. Off by default.
+WhereAmI doesn't keep the cache warm itself: [cache-tax](https://github.com/karanb192/cache-tax)
+(MIT, by Karan Bansal) does, a plugin of its own that its author keeps up to date. Add it to your
+claude.ai account (marketplace `karanb192/claude-code-mods`, plugin `cache-tax`) so it loads in
+every session, cloud threads included. Where it is loaded, the pane shows **Keep warm
+(cache-tax)** with a button that runs its `/keepwarm` (6 hours) or `/keepwarm off` for you, which
+also works in a cloud project thread, where a typed slash command never runs. Each of its pings
+counts against your usage limits; the session must stay open for them to run.
+
+cache-tax also guards a cold send: by default it drops the first message sent after the cache
+lapsed in a long conversation and shows what it would cost; sending it again goes ahead.
+`/cache-tax guard warn` sends it anyway and only shows the cost.
 
 ## Cloud threads in a project
 
