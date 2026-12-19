@@ -23,3 +23,6 @@ None.
   it yourself": Claude stops at passing checks and gives the steps
 - **Q-07 (2026-12-19) Report the refused submit to Anthropic.** "Yes, post it":
   anthropics/claude-code#118676
+- **Q-08 (2026-12-19) Claude answers WhereAmI commands sent to a project thread as messages.**
+  Picked "Let Claude answer them": a message that is only `/whereami`, `/go-local` or `/go-cloud`
+  gets the command's answer through the mod's `command` tool (#9)
