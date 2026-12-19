@@ -13,6 +13,21 @@ export type Repo = { slug: string; cloneUrl: string }
 export const label = (p: Place): string =>
   p.isCloud ? `☁ CLOUD container (${p.machine})` : `💻 LOCAL on ${p.machine}`
 
+/** Remote Control is a local session's: a cloud one is on claude.ai already. */
+export const remoteControlLabel = (isOn: boolean): string =>
+  `Remote Control ${isOn ? 'on' : 'off'}`
+
+/** The status line: where the session runs and, on your machine, Remote Control. */
+export const statusText = (p: Place, isRemoteControlOn: boolean): string =>
+  p.isCloud ? label(p) : `${label(p)} · ${remoteControlLabel(isRemoteControlOn)}`
+
+/** What /remote-control's output says it left: on, off, or null when it says neither. */
+export const remoteControlFromOutput = (text: string): boolean | null => {
+  if (/\b(off|disconnect(ed|ing)?|disabled|not (available|connected))\b/i.test(text)) return false
+  if (/\b(on|connect(ed|ing)|running|enabled)\b/i.test(text)) return true
+  return null
+}
+
 /** owner/repo from a remote URL: GitHub, SSH, or the cloud's git proxy. */
 export const repoFromRemote = (remote: string | null): Repo | null => {
   if (remote === null) return null
