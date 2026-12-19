@@ -5,8 +5,8 @@ import {
   goLocalCommand,
   isRenameThread,
   label,
-  labelRows,
   localFolder,
+  placeHint,
   remoteControlLabel,
   repoFromRemote,
   sessionLink,
@@ -245,6 +245,7 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
 const QUICK_MS = 30_000
 const SLOW_MS = 120_000
 let facts: Facts = NO_FACTS
+const skillsUsed = new Map<string, number>()
 
 const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> => {
   try {
@@ -254,7 +255,9 @@ const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> 
     const p = await getPlace($)
     const quick = await readQuick($, root, p.isCloud)
     const slug = repoFromRemote(repo?.remote ?? null)?.slug ?? null
-    const slow = isSlow ? await readSlow($, root, slug, quick.git?.branch ?? null, sessionName(p.sessionId)) : {}
+    const slow = isSlow
+      ? await readSlow($, root, slug, quick.git?.branch ?? null, sessionName(p.sessionId), skillsUsed)
+      : {}
     facts = { ...facts, ...quick, ...slow }
     $.ui.invalidate('ui.render')
   } catch (error) {
@@ -333,6 +336,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // Each skill's prompt as Claude Code expands it for the model: the skills used,
+  // and about how many tokens each put in the context (4 characters a token).
+  on('skill.prompt', async ($, e, next) => {
+    const expanded = await next(e)
+    skillsUsed.set(e.skill, (skillsUsed.get(e.skill) ?? 0) + Math.ceil(expanded.text.length / 4))
+    return expanded
+  })
+
   on('classic.Stop', async ($, e, next) => {
     facts = { ...facts, ...readTurnEnd(e) }
     $.ui.invalidate('ui.render')
@@ -397,9 +408,7 @@ export const register: Register = (on, options) => {
     const { Box, Link, Text } = ui
     const color = placeColor(p.isCloud)
     const link = sessionLink(p.sessionId ?? bridgeId)
-    const hint = p.isCloud
-      ? '/go-local to move to your machine'
-      : `${remoteControlLabel(bridgeId !== null)} · /go-cloud to move to cloud`
+    const hint = placeHint(p, bridgeId !== null)
     return (
       <Box backgroundColor={color} paddingX={1} gap={2}>
         {placeRows(ui, p)}
@@ -415,28 +424,23 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pane: the place on its color, the session's link in the same color,
-  // and the button that puts /go-local or /go-cloud in the reply box.
+  // The pane: the place on its color, the band's hint, the session's link in
+  // the same color, then the facts.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const p = await getPlace($)
     const ui = $.ui.resolve(e)
-    const { Box, Button, Link, Text } = ui
+    const { Box, Link, Text } = ui
     const color = placeColor(p.isCloud)
     const link = sessionLink(p.sessionId ?? bridgeId)
-    const command = p.isCloud ? '/go-local' : '/go-cloud'
     return (
       <Box flexDirection="column" gap="sm">
         <Box backgroundColor={color} paddingX={1}>{placeRows(ui, p)}</Box>
+        <Text size="footnote">{placeHint(p, bridgeId !== null)}</Text>
         {link === null ? null : (
           <Link href={link}>
             <Text color={color} underline>Open this session</Text>
           </Link>
         )}
-        <Button
-          key="go"
-          label={p.isCloud ? 'Go local' : 'Go cloud'}
-          onPress={() => $.prompt.fill({ text: command, mode: 'replace' })}
-        />
         {factSections(ui, facts, await $.clock.now(), color)}
       </Box>
     )

@@ -20,6 +20,12 @@ export const label = (p: Place): string => labelRows(p).join(' ')
 export const remoteControlLabel = (isOn: boolean): string =>
   `Remote Control ${isOn ? 'ON' : 'OFF'}`
 
+/** What the band and the pane say beside the place: the command that moves the session. */
+export const placeHint = (p: Place, isRemoteControlOn: boolean): string =>
+  p.isCloud
+    ? '/go-local to move to your machine'
+    : `${remoteControlLabel(isRemoteControlOn)} · /go-cloud to move to cloud`
+
 /** The status line: where the session runs and, on your machine, Remote Control. */
 export const statusText = (p: Place, isRemoteControlOn: boolean): string =>
   p.isCloud ? label(p) : `${label(p)} · ${remoteControlLabel(isRemoteControlOn)}`

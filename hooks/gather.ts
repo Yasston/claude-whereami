@@ -109,10 +109,10 @@ async function readScheduled($: EngineInterface, session: string): Promise<Sched
 }
 
 /** The plugins the session loaded, and their tokens, from Claude Code's own count (as /context's, estimated locally). */
-async function readPlugins($: EngineInterface): Promise<PluginUse[]> {
+async function readPlugins($: EngineInterface, skillsUsed: ReadonlyMap<string, number>): Promise<PluginUse[]> {
   const plugins = (await $.state.get({ plugin: 'engine', key: 'plugins' })).value ?? []
   const breakdown = (await $.session.usage({ breakdown: 'summary' })).context.breakdown
-  return breakdown === undefined ? [] : pluginUses(plugins, breakdown)
+  return breakdown === undefined ? [] : pluginUses(plugins, breakdown, skillsUsed)
 }
 
 /** The slow facts, read every two minutes: the pull request, the disk footprint, the cloud's wakes, the plugins. */
@@ -122,6 +122,7 @@ export async function readSlow(
   slug: string | null,
   branch: string | null,
   session: string | null,
+  skillsUsed: ReadonlyMap<string, number>,
 ): Promise<Pick<Facts, 'pr' | 'disk' | 'scheduled' | 'plugins'>> {
   const transcript = await settle(async () => (await $.session.info()).transcriptPath, '')
   const claudeDir = transcript.slice(0, transcript.lastIndexOf('/'))
@@ -131,7 +132,7 @@ export async function readSlow(
     pr: slug === null || branch === null ? null : await settle(() => readPr($, slug, branch), null),
     disk: repo === null && claude === null ? null : { repo: parseDu(repo ?? ''), claude: parseDu(claude ?? '') },
     scheduled: session === null ? [] : await settle(() => readScheduled($, session), []),
-    plugins: await settle(() => readPlugins($), []),
+    plugins: await settle(() => readPlugins($, skillsUsed), []),
   }
 }
 

@@ -266,16 +266,11 @@ const PANE = {
   },
 } as const
 
-test('in the cloud the pane says CLOUD, links the session in amber, and fills /go-local', async ($, on) => {
+test('in the cloud the pane says CLOUD, with the band\'s hint and the session\'s link in amber', async ($, on) => {
   mock.env(on, {
     HOSTNAME: 'runner-abc',
     CLAUDE_CODE_REMOTE: 'true',
     CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC',
-  })
-  const filled: string[] = []
-  on('prompt.fill', (_, e) => {
-    filled.push(e.text)
-    return { isFilled: true }
   })
   mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
@@ -283,20 +278,19 @@ test('in the cloud the pane says CLOUD, links the session in amber, and fills /g
   expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://claude.ai/code/session_01AbC')
   expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#b45309')
-  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go local')
-  await ui.press({ key: 'go' })
-  expect(filled).toEqual(['/go-local'])
+  expect(await ui.find({ type: 'Text', text: '/go-local to move to your machine' })).toBeDefined()
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
 
-test('on the laptop the pane says LOCAL and offers Go cloud, with no link off Remote Control', async ($, on) => {
+test('on the laptop the pane says LOCAL with the band\'s hint, and no link off Remote Control', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
   mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
-  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go cloud')
+  expect(await ui.find({ type: 'Text', text: 'Remote Control OFF · /go-cloud to move to cloud' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -322,7 +316,7 @@ const commandOutput = (argv: readonly string[]): string => {
 test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk and the container', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC' })
   const now = Date.parse('2026-12-19T10:00:00Z')
-  mock.clock(on, { now })
+  const clock = mock.clock(on, { now })
   on('session.repo', () => ({
     value: { root: '/w/app', remote: 'https://github.com/acme/app.git', internal: false, name: 'app' },
   }))
@@ -335,7 +329,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
   } as unknown as SessionContextBreakdown
   on('session.usage', (_, e) => ({
     value: {
-      startedAt: now - 72 * 60_000,
+      startedAt: now - 70 * 60_000,
       context: { tokens: 210_000, window: 1_000_000, percent: 21, breakdown: e.breakdown === undefined ? undefined : breakdown },
       rateLimits: [
         { kind: 'five_hour', percentUsed: 10, resetsAt: '2026-12-19T14:00:00Z' },
@@ -376,7 +370,11 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
     value: { exitCode: 0, stdout: commandOutput(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }))
   on('classic.Stop', () => ({}))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
   await startWith($, on, ['desktop'])
+  // A skill used after the start shows at the next slow reading, two minutes on.
+  await $.skill.prompt({ skill: 'finance:audit', text: 'x'.repeat(6800), frontmatter: {}, source: 'plugin' })
+  await clock.advance(120_000)
   await $.classic.Stop({
     stop_hook_active: false,
     effort: { level: 'high' },
@@ -387,13 +385,14 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
   for (const text of [
     'feature/x', '2 changed files · 2 commits not pushed',
     '21% of 1M', 'Opus 5.5 · effort high',
-    '5-hour 10% · resets in 4 h', 'Weekly 92% · resets in 1 d 14 h',
+    '5-hour 10% · resets in 3 h 58 min', 'Weekly 92% · resets in 1 d 13 h',
     '$15.57 · 1 h 12 min',
+    '   finance:audit · ≈1.7k',
     'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
-    'Reminder: Check the deploy again · in 12 min',
+    'Reminder: Check the deploy again · in 10 min',
     'Repository 1.4 MB', "Claude's files 10 MB",
     '8.8 GB used · 60 GB left', 'Up 42 min',
-    'finance · 1.4k',
+    'finance · 3.1k',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()

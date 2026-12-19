@@ -87,25 +87,33 @@ export const prLine = (pr: Pr): string => {
   return `#${pr.number} ${pr.state} · ${parts.length === 0 ? 'no checks' : parts.join(', ')}`
 }
 
-/** A loaded plugin and the tokens it puts in the context. */
-export type PluginUse = { name: string; state: string; tokens: number }
+/** A skill used this session, and about how many tokens its prompt put in the context. */
+export type SkillUse = { name: string; tokens: number }
+
+/** A loaded plugin, the tokens it puts in the context, and the skills of it used. */
+export type PluginUse = { name: string; state: string; tokens: number; skills: readonly SkillUse[] }
+
+/** The name of the group of skills that come with no plugin. */
+export const NO_PLUGIN = 'Skills of no plugin'
 
 /** What a context breakdown itemizes, as far as plugins go (`$.session.usage({ breakdown })`). */
 export type PluginBreakdown = {
-  skills?: { skillFrontmatter: readonly { pluginName?: string; tokens: number }[] }
+  skills?: { skillFrontmatter: readonly { name: string; pluginName?: string; tokens: number }[] }
   mcpTools: readonly { name: string; serverName: string; tokens: number; isLoaded: boolean }[]
   messageBreakdown?: { toolCallsByType: readonly { name: string; callTokens: number; resultTokens: number }[] }
 }
 
 /**
  * Each plugin the person added (not Claude Code's built-in ones), with the tokens
- * it puts in the context: its skills' listing, its loaded tools' definitions, and
- * its tools' calls and results so far. A plugin's MCP server is named after it
- * (`plugin:<name>:<server>`, or the plugin's own name for a mod's tools).
+ * it puts in the context: its skills' listing, its loaded tools' definitions, its
+ * tools' calls and results so far, and the prompts of its skills used. A plugin's
+ * MCP server is named after it (`plugin:<name>:<server>`, or the plugin's own name
+ * for a mod's tools). Skills used that no plugin brought come last, as NO_PLUGIN.
  */
 export const pluginUses = (
   plugins: readonly { name: string; scope: string; state: string }[],
   b: PluginBreakdown,
+  skillsUsed: ReadonlyMap<string, number> = new Map(),
 ): PluginUse[] => {
   const owner = (server: string): string => (server.startsWith('plugin:') ? server.split(':')[1] ?? server : server)
   const serverOf = new Map(b.mcpTools.map(tool => [tool.name, tool.serverName]))
@@ -119,10 +127,21 @@ export const pluginUses = (
     const server = serverOf.get(call.name)
     add(server === undefined ? undefined : owner(server), call.callTokens + call.resultTokens)
   }
-  return plugins
+  const pluginOf = new Map((b.skills?.skillFrontmatter ?? []).map(skill => [skill.name, skill.pluginName]))
+  const used = new Map<string, SkillUse[]>()
+  for (const [name, n] of skillsUsed) {
+    const plugin = pluginOf.get(name) ?? NO_PLUGIN
+    add(plugin, n)
+    used.set(plugin, [...(used.get(plugin) ?? []), { name, tokens: n }])
+  }
+  const shown = plugins
     .filter(plugin => plugin.scope !== 'builtin' && plugin.state !== 'disabled')
-    .map(plugin => ({ name: plugin.name, state: plugin.state, tokens: sum.get(plugin.name) ?? 0 }))
+    .map(plugin => ({
+      name: plugin.name, state: plugin.state, tokens: sum.get(plugin.name) ?? 0, skills: used.get(plugin.name) ?? [],
+    }))
     .sort((a, b) => b.tokens - a.tokens)
+  const loose = used.get(NO_PLUGIN)
+  return loose === undefined ? shown : [...shown, { name: NO_PLUGIN, state: 'enabled', tokens: sum.get(NO_PLUGIN) ?? 0, skills: loose }]
 }
 
 /** Used and available KiB from `df -k <folder>`'s second line. */

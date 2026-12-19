@@ -34,7 +34,7 @@ test('a limit without a reset time says only how much is used', () => {
   expect(limitLine('spend_limit', 40, undefined, 0)).toBe('Spend 40%')
 })
 
-test("each plugin counts its skills, its loaded tools, and its tools' calls and results", () => {
+test("each plugin counts its skills, its loaded tools, its tools' calls and results, and its skills used", () => {
   const uses = pluginUses(
     [
       { name: 'finance', scope: 'synced', state: 'enabled' },
@@ -44,7 +44,12 @@ test("each plugin counts its skills, its loaded tools, and its tools' calls and 
       { name: 'cc-plugin-verbs', scope: 'builtin', state: 'enabled' },
     ],
     {
-      skills: { skillFrontmatter: [{ pluginName: 'finance', tokens: 92 }, { tokens: 400 }] },
+      skills: {
+        skillFrontmatter: [
+          { name: 'finance:audit', pluginName: 'finance', tokens: 92 },
+          { name: 'dataviz', tokens: 400 },
+        ],
+      },
       mcpTools: [
         { name: 'mcp__plugin_finance_slack__send', serverName: 'plugin:finance:slack', tokens: 300, isLoaded: true },
         { name: 'mcp__plugin_finance_slack__read', serverName: 'plugin:finance:slack', tokens: 900, isLoaded: false },
@@ -52,11 +57,13 @@ test("each plugin counts its skills, its loaded tools, and its tools' calls and 
       ],
       messageBreakdown: { toolCallsByType: [{ name: 'mcp__whereami__command', callTokens: 40, resultTokens: 2000 }] },
     },
+    new Map([['finance:audit', 1700], ['way-of-working', 900]]),
   )
   expect(uses).toEqual([
-    { name: 'whereami', state: 'enabled', tokens: 2040 },
-    { name: 'finance', state: 'enabled', tokens: 392 },
-    { name: 'idle', state: 'failed', tokens: 0 },
+    { name: 'finance', state: 'enabled', tokens: 2092, skills: [{ name: 'finance:audit', tokens: 1700 }] },
+    { name: 'whereami', state: 'enabled', tokens: 2040, skills: [] },
+    { name: 'idle', state: 'failed', tokens: 0, skills: [] },
+    { name: 'Skills of no plugin', state: 'enabled', tokens: 900, skills: [{ name: 'way-of-working', tokens: 900 }] },
   ])
 })
 

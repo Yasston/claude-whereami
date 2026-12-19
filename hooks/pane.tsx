@@ -82,8 +82,10 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
   sections.push(section(ui, 'Agents, tasks and reminders', work.length === 0 ? [line('None')] : work))
 
   if (f.plugins.length > 0) {
-    sections.push(section(ui, 'Plugins: tokens in context', f.plugins.map(plugin =>
-      line(`${plugin.name} · ${tokens(plugin.tokens)}${plugin.state === 'enabled' ? '' : ` · ${plugin.state}`}`))))
+    sections.push(section(ui, 'Plugins: tokens in context', f.plugins.flatMap(plugin => [
+      line(`${plugin.name} · ${tokens(plugin.tokens)}${plugin.state === 'enabled' ? '' : ` · ${plugin.state}`}`),
+      ...plugin.skills.map(skill => line(`   ${skill.name} · ≈${tokens(skill.tokens)}`)),
+    ])))
   }
 
   if (f.disk !== null) {
