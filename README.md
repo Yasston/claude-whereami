@@ -30,7 +30,9 @@ nothing to show:
   its checks (through `gh`, where it is installed and signed in)
 - **Context:** how full the context window is, the model and the effort
 - **Usage limits:** the 5-hour and weekly limits, with when each resets
-- **Session:** its cost so far (Claude Code's estimate) and how long it has run
+- **Session:** its cost so far (Claude Code's estimate) and how long it has run; whether Claude's
+  prompt cache is warm and when it lapses, or how many tokens a cold one makes the next message
+  send again; and the keep-warm, where it is on
 - **Agents, tasks and reminders:** running agents, background tasks, the session's scheduled
   prompts and, in a cloud session, the wakes claude.ai holds for it
 - **Plugins:** each plugin you added, with the tokens it puts in the context: its skills'
@@ -47,6 +49,20 @@ and the plugins every two minutes, only while the desktop app draws.
 A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
 draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a
 theme from another plugin replaces it.
+
+## Keeping the cache warm
+
+Claude caches the conversation for an hour after each request (on plans whose cache lives an
+hour). Come back later and your next message sends the whole conversation again, at a higher
+rate and against your usage limits. Turn on **Keep the cache warm** in the plugin's settings and,
+while you're away, WhereAmI renews the cache 5 minutes before it lapses: a side request asks the
+model for one dot over the cached conversation, which reads the cache, and so renews it, and adds
+nothing to the conversation. It stops **Keep warm for (hours)** after your last message (8 by
+default), and starts again at your next one.
+
+Each renewal counts against your usage limits too: it reads the conversation from the cache, at
+API prices a twentieth of what sending it again costs. The session must stay open for it to run:
+a closed app, a sleeping laptop or a stopped container lets the cache lapse. Off by default.
 
 ## Cloud threads in a project
 

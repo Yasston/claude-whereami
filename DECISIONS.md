@@ -4,7 +4,12 @@ What the person decided, with their own words where they gave them. Newest last.
 
 ## Open
 
-None.
+- **Q-14 (2026-12-19) How WhereAmI keeps the cache warm.** "I want to integrate in my mod the
+  best Claude plugin that allows to do kinda of the same feature as "Cachebeat"
+  (https://github.com/ARahim3/cachebeat)". Claude's recommendation, waiting for the person's
+  pick: build it into WhereAmI (a fork over the cached conversation, off by default), rather than
+  bundle Cachebeat (a reply of "." added to the conversation at each beat) or show the cache's
+  expiry alone
 
 ## Decided
 

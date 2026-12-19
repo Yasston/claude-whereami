@@ -336,6 +336,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
         { kind: 'seven_day', percentUsed: 92, resetsAt: '2026-12-21T00:00:00Z' },
       ],
       cost: { usd: 15.566 },
+      promptCache: { isWarm: true, expiresAt: now + 42 * 60_000, ttl: '1h', recacheTokens: 138_900 },
     },
   }))
   on('state.get', (_, e) => ({
@@ -386,7 +387,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
     'feature/x', '2 changed files · 2 commits not pushed',
     '21% of 1M', 'Opus 5.5 · effort high',
     '5-hour 10% · resets in 3 h 58 min', 'Weekly 92% · resets in 1 d 13 h',
-    '$15.57 · 1 h 12 min',
+    '$15.57 · 1 h 12 min', 'Cache warm · lapses in 40 min',
     '   finance:audit · ≈1.7k',
     'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
     'Reminder: Check the deploy again · in 10 min',
@@ -397,6 +398,7 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, disk
   expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /cc-plugin-verbs/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Keep/ })).toBeUndefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#b45309')
   expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
@@ -415,6 +417,59 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   expect(await ui.find({ type: 'Text', text: 'Container' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
   await ui.unmount()
+})
+
+// Stands for a session whose prompt cache lives an hour from the clock's
+// start, and which a fork renews: records the forks.
+const cacheFor = (on: TestOn, clock: { now: () => number }) => {
+  const start = clock.now()
+  let expiresAt = start + 3_600_000
+  const forks: string[] = []
+  on('session.repo', () => ({ value: null }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('session.usage', () => ({
+    value: {
+      startedAt: start,
+      context: { tokens: 1000, window: 200_000, percent: 1 },
+      rateLimits: [],
+      promptCache: { isWarm: expiresAt > clock.now(), expiresAt, ttl: '1h', recacheTokens: 138_900 } as const,
+    },
+  }))
+  on('model.fork', (_, e) => {
+    forks.push(e.prompt)
+    expiresAt = clock.now() + 3_600_000
+    const usage = { input_tokens: 170, output_tokens: 1, cache_read_input_tokens: 138_757, cache_creation_input_tokens: 0 }
+    return { value: { isAnswered: true, text: '.', usage } as const }
+  })
+  return forks
+}
+
+test('the keep-warm renews the cache 5 minutes before it lapses, until hours after the last message',
+  { options: { keepWarm: true, keepWarmHours: 1 } }, async ($, on) => {
+    mock.env(on, { HOSTNAME: 'my-laptop' })
+    const clock = mock.clock(on, { now: Date.parse('2026-12-19T10:00:00Z') })
+    const forks = cacheFor(on, clock)
+    await startWith($, on, ['desktop'])
+    await clock.advance(54 * 60_000)
+    expect(forks).toHaveLength(0)
+    await clock.advance(60_000)
+    expect(forks).toHaveLength(1)
+    // The renewed cache would need its next beat after the hour is up: none.
+    await clock.advance(120 * 60_000)
+    expect(forks).toHaveLength(1)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: 'Keep-warm stopped · 1 beat · resumes at your next message' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Cache cold · next message re-sends 139k' })).toBeDefined()
+    await ui.unmount()
+  })
+
+test('the keep-warm is off unless the setting turns it on', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const clock = mock.clock(on, { now: Date.parse('2026-12-19T10:00:00Z') })
+  const forks = cacheFor(on, clock)
+  await startWith($, on, ['desktop'])
+  await clock.advance(120 * 60_000)
+  expect(forks).toHaveLength(0)
 })
 
 const BACKDROP = {

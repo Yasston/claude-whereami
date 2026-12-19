@@ -13,6 +13,7 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
 - `hooks/facts.ts`: pure readings of git, du, df and Claude Code's figures, as the pane's words
 - `hooks/gather.ts`: reads the pane's facts through `$` (process, session, agents, MCP, state)
 - `hooks/pane.tsx`: the place's rows (band and pane) and the pane's fact sections
+- `hooks/warm.ts`: the keep-warm: when a beat is due, and the fork that renews the cache
 - `hooks/register.tsx`: the hooks: commands, band, pane, strip, status line, thread titles
 - `tests/*.test.ts(x)`: run by `claude plugin test`
 - Cloud or not comes from `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_SESSION_ID`: the
@@ -67,6 +68,11 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   fires after each turn. A cloud session's `send_later` wakes are on claude.ai:
   `$.mcp.call('claude-code-remote', 'list_triggers')`, `persistent_session_id` = `session_<id>`
 - The desktop app's dock ignores `columns` once the person dragged it, and stops at 30
+- `$.model.fork` sends one prompt over the conversation as last sent, adding nothing to it: with
+  no `effort` named it read 138,757 of 138,900 tokens from the cache and moved
+  `promptCache.expiresAt` an hour on (cloud thread). A named effort may rewrite the whole cache
+- A test's own hooks can't call `$` ops the module doesn't (`$.clock.now` refused): read
+  `mock.clock(on).now()` instead
 - A throwaway mod in the session's dev-mods folder (renamed: commands, section ids) previews a
   change live in a thread; each edit reloads it when the turn ends
 

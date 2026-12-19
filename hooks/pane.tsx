@@ -1,6 +1,6 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import { cacheLine, gitLine, keepWarmLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
 import type { Facts } from './gather'
 import { labelRows } from './place'
 import type { Place } from './place'
@@ -70,7 +70,12 @@ export const factSections = (ui: Ui, f: Facts, now: number, color: string): Rend
 
   if (f.usage !== null) {
     const cost = f.usage.cost === undefined ? '' : `$${f.usage.cost.usd.toFixed(2)} · `
-    sections.push(section(ui, 'Session', [line(`${cost}${span(now - f.usage.startedAt)}`)]))
+    const cache = f.usage.promptCache
+    sections.push(section(ui, 'Session', [
+      line(`${cost}${span(now - f.usage.startedAt)}`),
+      ...(cache === undefined ? [] : [line(cacheLine(cache, now))]),
+      ...(f.warm === null ? [] : [line(keepWarmLine(f.warm, now))]),
+    ]))
   }
 
   const work = [
