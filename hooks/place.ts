@@ -20,6 +20,16 @@ export const label = (p: Place): string => labelRows(p).join(' ')
 export const remoteControlLabel = (isOn: boolean): string =>
   `Remote Control ${isOn ? 'ON' : 'OFF'}`
 
+/** What the band and the pane say beside the place: the command that moves the session. */
+export const placeHint = (p: Place, isRemoteControlOn: boolean): string =>
+  p.isCloud
+    ? '/go-local to move to your machine'
+    : `${remoteControlLabel(isRemoteControlOn)} · /go-cloud to move to cloud`
+
+/** The pane's shorter hint, one row each, so its small band leaves room for the place. */
+export const paneHint = (p: Place, isRemoteControlOn: boolean): string[] =>
+  p.isCloud ? ['/go-local to move'] : [remoteControlLabel(isRemoteControlOn), '/go-cloud to move']
+
 /** The status line: where the session runs and, on your machine, Remote Control. */
 export const statusText = (p: Place, isRemoteControlOn: boolean): string =>
   p.isCloud ? label(p) : `${label(p)} · ${remoteControlLabel(isRemoteControlOn)}`
@@ -88,7 +98,12 @@ export const cloudTitle = (title: string): string => {
 export const isRenameThread = (tool: string): boolean => /^mcp__.+__rename_thread$/.test(tool)
 
 /** The session's page on claude.ai, which opens in place in the desktop app. */
-export const sessionLink = (sessionId: string | null): string | null => {
+export const sessionName = (sessionId: string | null): string | null => {
   const match = sessionId === null ? null : /^(?:cse|session)_([A-Za-z0-9]+)$/.exec(sessionId)
-  return match === null ? null : `https://claude.ai/code/session_${match[1]}`
+  return match === null ? null : `session_${match[1]}`
+}
+
+export const sessionLink = (sessionId: string | null): string | null => {
+  const name = sessionName(sessionId)
+  return name === null ? null : `https://claude.ai/code/${name}`
 }

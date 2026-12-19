@@ -1,4 +1,4 @@
-import type { CommandRunResult } from 'claude-code'
+import type { AgentInfo, CommandRunResult, SessionContextBreakdown } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
@@ -266,35 +266,185 @@ const PANE = {
   },
 } as const
 
-test('in the cloud the pane says CLOUD, links the session in amber, and fills /go-local', async ($, on) => {
+test('in the cloud the pane says CLOUD, with the band\'s hint and the session\'s link in blue', async ($, on) => {
   mock.env(on, {
     HOSTNAME: 'runner-abc',
     CLAUDE_CODE_REMOTE: 'true',
     CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC',
   })
-  const filled: string[] = []
-  on('prompt.fill', (_, e) => {
-    filled.push(e.text)
-    return { isFilled: true }
-  })
+  mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '☁ CLOUD container' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://claude.ai/code/session_01AbC')
-  expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#b45309')
-  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go local')
-  await ui.press({ key: 'go' })
-  expect(filled).toEqual(['/go-local'])
+  expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#3b82f6')
+  // The hint sits in the band, white on its color.
+  const hint = await ui.find({ type: 'Text', text: '/go-local to move' })
+  expect([hint?.props.color, hint?.props.size]).toEqual(['#ffffff', 'caption'])
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
 
-test('on the laptop the pane says LOCAL and offers Go cloud, with no link off Remote Control', async ($, on) => {
+test('on the laptop the pane says LOCAL with the band\'s hint, and no link off Remote Control', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
+  mock.clock(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
-  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go cloud')
+  expect((await ui.find({ type: 'Text', text: 'Remote Control OFF' }))?.props.size).toBe('caption')
+  expect((await ui.find({ type: 'Text', text: '/go-cloud to move' }))?.props.color).toBe('#ffffff')
+  expect((await ui.find({ type: 'Text', text: 'my-laptop' }))?.props.size).toBe('footnote')
+  await ui.unmount()
+})
+
+// Stands for git, gh, du and df on a branch with a pull request.
+const GIT = '# branch.oid abc\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -0\n1 .M N... 100644 100644 100644 a b app.ts\n? new.txt\n'
+const DF = 'Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/vda 264212084 9187808 62892780 13% /\n'
+const PR = '[16,"open",null,"https://github.com/acme/app/pull/16","abc123"]'
+const agent = (id: string, description: string, status: 'running' | 'completed'): AgentInfo => ({
+  id, description, status, type: 'Explore', kind: 'local_agent', taskStatus: status, label: '', startTime: 0,
+  cwd: '/w/app', tokenCount: 0, tokenSamples: [], hasRow: true,
+})
+
+// du -sk of the repository and of what Claude keeps for the project.
+const DU: Record<string, string> = {
+  '/w/app': '1408\t/w/app\n',
+  '/c/projects/-w-app': '10328\t/c/projects/-w-app\n',
+  '/c/file-history/s': '512\t/c/file-history/s\n',
+  '/c/uploads/s': '2048\t/c/uploads/s\n',
+}
+
+const commandOutput = (argv: readonly string[]): string => {
+  const [command, , target = ''] = argv
+  if (command === 'git') return GIT
+  if (command === 'df') return DF
+  if (command === 'du') return DU[target] ?? ''
+  if (command === 'gh' && target === 'repos/acme/app/pulls?head=acme%3Afeature%2Fx&state=all&per_page=1') return PR
+  if (command === 'gh' && target.startsWith('repos/acme/app/commits/abc123/')) return '["success","failure","pending"]'
+  return ''
+}
+
+test('in the cloud the pane shows git, the PR, context, limits, cost, work, plugins, storage and the container', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true', CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC' })
+  const now = Date.parse('2026-12-19T10:00:00Z')
+  const clock = mock.clock(on, { now })
+  on('session.repo', () => ({
+    value: { root: '/w/app', remote: 'https://github.com/acme/app.git', internal: false, name: 'app' },
+  }))
+  on('session.info', () => ({ value: { transcriptPath: '/c/projects/-w-app/s.jsonl' } }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  // Only what the plugins block reads of a breakdown.
+  const breakdown = {
+    skills: { skillFrontmatter: [{ name: 'finance:audit', source: 'plugin', pluginName: 'finance', tokens: 1355 }] },
+    mcpTools: [],
+  } as unknown as SessionContextBreakdown
+  on('session.usage', (_, e) => ({
+    value: {
+      startedAt: now - 70 * 60_000,
+      context: { tokens: 210_000, window: 1_000_000, percent: 21, breakdown: e.breakdown === undefined ? undefined : breakdown },
+      rateLimits: [
+        { kind: 'five_hour', percentUsed: 10, resetsAt: '2026-12-19T14:00:00Z' },
+        { kind: 'seven_day', percentUsed: 92, resetsAt: '2026-12-21T00:00:00Z' },
+      ],
+      cost: { usd: 15.566 },
+    },
+  }))
+  // The engine's plugin list; the pane's own state goes on to the kit's.
+  on('state.get', (_, e, next) => {
+    const { plugin, key } = e as { plugin: string; key: string }
+    if (plugin !== 'engine' || key !== 'plugins') return next(e)
+    const plugins = [
+      { name: 'finance', scope: 'synced', state: 'enabled' },
+      { name: 'cc-plugin-verbs', scope: 'builtin', state: 'enabled' },
+      { name: 'broken', scope: 'user', state: 'failed' },
+    ]
+    return { value: { version: 1, value: plugins } } as unknown as ReturnType<typeof next>
+  })
+  on('agent.list', () => ({
+    value: [
+      agent('a1', 'Review the diff', 'running'),
+      agent('a2', 'Done already', 'completed'),
+    ],
+  }))
+  on('fs.read', (_, e) => ({ value: e.path === '/proc/uptime' ? '2520.5 100.0\n' : '' }))
+  // One session of the project, with checkpoints and uploads; no temporary folder.
+  const entry = (name: string, kind: 'file' | 'dir') => ({ name, kind, size: 0, mtimeMs: 0, isLink: false })
+  on('fs.list', (_, e) => ({
+    value: e.path === '/c/projects/-w-app'
+      ? [entry('s.jsonl', 'file'), entry('s', 'dir')]
+      : e.path === '/tmp' ? [entry('claude-1000', 'dir')] : [],
+  }))
+  on('fs.exists', (_, e) => ({ value: e.path in DU }))
+  const wake = (name: string, session: string) =>
+    ({ name, enabled: true, persistent_session_id: session, next_run_at: '2026-12-19T10:12:00Z' })
+  on('mcp.call', (_, e) => ({
+    value: {
+      isError: false,
+      content: [{
+        type: 'text',
+        text: e.tool !== 'list_triggers' ? '' : JSON.stringify({
+          data: [wake('Check the deploy again', 'session_01AbC'), wake('Another thread', 'session_09Zz')],
+        }),
+      }],
+    },
+  }))
+  on('process.run', (_, e) => ({
+    value: { exitCode: 0, stdout: commandOutput(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('classic.Stop', () => ({}))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  await startWith($, on, ['desktop'])
+  // A skill used after the start shows at the next slow reading, two minutes on.
+  await $.skill.prompt({ skill: 'finance:audit', text: 'x'.repeat(6800), frontmatter: {}, source: 'plugin' })
+  await clock.advance(120_000)
+  await $.classic.Stop({
+    stop_hook_active: false,
+    effort: { level: 'high' },
+    background_tasks: [{ id: 't1', type: 'shell', status: 'running', description: 'npm test' }],
+    session_crons: [{ id: 'c1', schedule: '0 9 * * *', recurring: true, prompt: 'Check the deploy' }],
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // The plugins and the storage fold, closed at first, their totals on the button.
+  for (const text of ['▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ Storage footprint', ' · 14 MB']) {
+    expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  }
+  expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
+  await ui.press({ key: 'fold:Plugins' })
+  await ui.press({ key: 'fold:Storage footprint' })
+  for (const text of [
+    'feature/x', '2 changed files · 2 commits not pushed',
+    '21% of 1M', 'Opus 5.5 · effort high',
+    '5-hour 10% · resets in 3 h 58 min', 'Weekly 92% · resets in 1 d 13 h',
+    '$15.57 · 1 h 12 min',
+    '   finance:audit · ≈1.7k',
+    'Agent: Review the diff', 'Task: npm test', 'Reminder: Check the deploy',
+    'Reminder: Check the deploy again · in 10 min',
+    'Repository 1.4 MB', 'Conversations 10 MB', 'Checkpoints 512 KB', 'Uploads 2.0 MB',
+    '8.8 GB used · 60 GB left', 'Up 42 min',
+    'finance · 3.1k',
+  ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Agent: Done already' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Another thread/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /cc-plugin-verbs|broken/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Temporary files/ })).toBeUndefined()
+  const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
+  expect(pr?.props.color).toBe('#3b82f6')
+  expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
+  await ui.unmount()
+})
+
+test('on the laptop outside a repository, the pane leaves out git, the disk and the container', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  mock.clock(on)
+  on('session.repo', () => ({ value: null }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  await startWith($, on, ['desktop'])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Storage footprint/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Container' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
   await ui.unmount()
 })
 

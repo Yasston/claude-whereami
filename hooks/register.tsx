@@ -1,18 +1,24 @@
-import type { CommandRunResult, Elements, EngineInterface, Register } from 'claude-code'
+import { atom, read, update } from 'claude-code'
+import type { CommandRunResult, EngineInterface, Register } from 'claude-code'
 
 import {
   cloudTitle,
   goLocalCommand,
   isRenameThread,
   label,
-  labelRows,
   localFolder,
+  paneHint,
+  placeHint,
   remoteControlLabel,
   repoFromRemote,
   sessionLink,
+  sessionName,
   statusText,
 } from './place'
 import type { Place } from './place'
+import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
+import type { Facts } from './gather'
+import { ACCENT, factSections, placeRows } from './pane'
 import { placeColor, stripScene } from './strip'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
@@ -225,17 +231,6 @@ const answerCommand = async (
 const PANE = 'whereami'
 const PANE_MIN_COLUMNS = 24
 
-// The place in two rows, white on its color's ground: the band's left, the pane's head.
-const placeRows = ({ Box, Text }: Pick<Elements['desktop'], 'Box' | 'Text'>, p: Place) => {
-  const [where, machine] = labelRows(p)
-  return (
-    <Box flexDirection="column">
-      <Text color="#ffffff" weight="semibold">{where}</Text>
-      <Text color="#ffffff" weight="semibold">{machine}</Text>
-    </Box>
-  )
-}
-
 const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
   try {
     if (!(await $.session.surfaces()).includes('desktop')) return
@@ -243,6 +238,35 @@ const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
     if (!opened.isPlaced) $.ui.log(`pane not placed: ${opened.reason}`, { to: 'debug' })
   } catch (error) {
     $.ui.log(`pane not opened: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+  }
+}
+
+// The pane's folding sections that are open, by title: closed at first.
+const openSections = atom({ plugin: 'whereami', key: 'open' } as const, [] as string[])
+
+// The pane's facts, read only while the desktop app draws: the quick ones every
+// half minute and after each turn, the pull request and the storage footprint
+// every two minutes, and what only a turn's end tells (classic.Stop).
+const QUICK_MS = 30_000
+const SLOW_MS = 120_000
+let facts: Facts = NO_FACTS
+const skillsUsed = new Map<string, number>()
+
+const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> => {
+  try {
+    if (!(await $.session.surfaces()).includes('desktop')) return
+    const repo = await $.session.repo()
+    const root = repo?.root ?? null
+    const p = await getPlace($)
+    const quick = await readQuick($, root, p.isCloud)
+    const slug = repoFromRemote(repo?.remote ?? null)?.slug ?? null
+    const slow = isSlow
+      ? await readSlow($, root, slug, quick.git?.branch ?? null, sessionName(p.sessionId), skillsUsed)
+      : {}
+    facts = { ...facts, ...quick, ...slow }
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`facts not read: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }
 }
 
@@ -297,13 +321,38 @@ export const register: Register = (on, options) => {
     if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
     await setStrip($)
     await openPane($, paneColumns)
+    $.clock.every(QUICK_MS, () => void refreshFacts($, false))
+    $.clock.every(SLOW_MS, () => void refreshFacts($, true))
+    void refreshFacts($, true)
     return next(e)
   })
 
   on('session.attach', async ($, e, next) => {
     const attached = await next(e)
-    if (e.surface === 'desktop') await openPane($, paneColumns)
+    if (e.surface === 'desktop') {
+      await openPane($, paneColumns)
+      void refreshFacts($, true)
+    }
     return attached
+  })
+
+  on('session.measure', async ($, e, next) => {
+    void refreshFacts($, false)
+    return next(e)
+  })
+
+  // Each skill's prompt as Claude Code expands it for the model: the skills used,
+  // and about how many tokens each put in the context (4 characters a token).
+  on('skill.prompt', async ($, e, next) => {
+    const expanded = await next(e)
+    skillsUsed.set(e.skill, (skillsUsed.get(e.skill) ?? 0) + Math.ceil(expanded.text.length / 4))
+    return expanded
+  })
+
+  on('classic.Stop', async ($, e, next) => {
+    facts = { ...facts, ...readTurnEnd(e) }
+    $.ui.invalidate('ui.render')
+    return next(e)
   })
 
   on('command.run', { command: 'remote-control' }, async ($, e, next) => {
@@ -364,9 +413,7 @@ export const register: Register = (on, options) => {
     const { Box, Link, Text } = ui
     const color = placeColor(p.isCloud)
     const link = sessionLink(p.sessionId ?? bridgeId)
-    const hint = p.isCloud
-      ? '/go-local to move to your machine'
-      : `${remoteControlLabel(bridgeId !== null)} · /go-cloud to move to cloud`
+    const hint = placeHint(p, bridgeId !== null)
     return (
       <Box backgroundColor={color} paddingX={1} gap={2}>
         {placeRows(ui, p)}
@@ -382,28 +429,32 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pane: the place on its color, the session's link in the same color,
-  // and the button that puts /go-local or /go-cloud in the reply box.
+  // The pane: a small band (the place at full width on the left, a shorter hint
+  // in smaller type in the top right corner, white on the place's color), the
+  // session's link, then the facts. Links and levels are
+  // one blue wherever the session runs.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const p = await getPlace($)
     const ui = $.ui.resolve(e)
-    const { Box, Button, Link, Text } = ui
-    const color = placeColor(p.isCloud)
+    const { Box, Link, Text } = ui
     const link = sessionLink(p.sessionId ?? bridgeId)
-    const command = p.isCloud ? '/go-local' : '/go-cloud'
+    const open = new Set(await read($, openSections))
+    const toggle = (title: string) =>
+      update($, openSections, list => (list.includes(title) ? list.filter(t => t !== title) : [...list, title]))
     return (
       <Box flexDirection="column" gap="sm">
-        <Box backgroundColor={color} paddingX={1}>{placeRows(ui, p)}</Box>
+        <Box backgroundColor={placeColor(p.isCloud)} paddingX={1} gap={1} alignItems="flex-start" justifyContent="space-between">
+          <Box flexShrink={0}>{placeRows(ui, p, 'footnote')}</Box>
+          <Box flexDirection="column" alignItems="flex-end" flexShrink={1}>
+            {paneHint(p, bridgeId !== null).map(row => <Text color="#ffffff" size="caption">{row}</Text>)}
+          </Box>
+        </Box>
         {link === null ? null : (
           <Link href={link}>
-            <Text color={color} underline>Open this session</Text>
+            <Text color={ACCENT} underline>Open this session</Text>
           </Link>
         )}
-        <Button
-          key="go"
-          label={p.isCloud ? 'Go local' : 'Go cloud'}
-          onPress={() => $.prompt.fill({ text: command, mode: 'replace' })}
-        />
+        {factSections(ui, facts, await $.clock.now(), { open, toggle })}
       </Box>
     )
   })

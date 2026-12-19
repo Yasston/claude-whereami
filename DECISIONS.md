@@ -43,3 +43,28 @@ None.
   with reset times; the session's cost and duration; the branch's PR and its checks; running
   agents, background tasks and reminders; in the cloud, the container's disk use and uptime. Not
   Claude Code's version
+- **Q-12 (2026-12-19) The pane lists the plugins and their tokens.** "Can we add a block in the
+  side pane showing the claude plugins used/imported in the project, and their token consumption
+  for each ?" Read as the tokens each plugin puts in the context window (Claude's choice: no
+  other per-plugin count exists)
+- **Q-13 (2026-12-19) The pane shows the band's hint, not a button; the skills used go under
+  their plugins.** "Please remove the Go Local and Go cloud buttons, leave the hint that was
+  previously displayed next to where the session is running (the colored band)." Then: "Put the
+  hint really inside the the band, like it appears on the band above the prompt window in local
+  threads." "can you also
+  show me, under plugins, the skills used (and their consumption if possible...)". No button to
+  turn a plugin off: Claude advised against it (turning one off leaves it loaded until the
+  session restarts, and a cloud container loses the setting)
+- **Q-15 (2026-12-19) Folding sections, a smaller band, one blue.** "OK, then no need for the 'x'
+  but: make the Plugins block collapsible, and make sure it only shows plugins that are loaded in
+  this session. For the band on the side pane, make the font of the hint smaller, and put it next
+  to the Location, it should fit in a smaller band. Create a collapsible menu also and name it
+  'Storage footprint' for the part where we list the storage consumption of the project (make
+  sure also it really is the size used by everything in the current project)." The links and
+  bars: "fix the colors of these, choose a non-confusing unique color that wouldn't change
+  between cloud or local threads/sessions" (this replaces Q-10's link "in the same color").
+  Blue chosen by Claude; folding sections start closed (Claude's choice). Then: "this band is
+  still too large, too bulky...Can you reduce the font of both blocks a bit further ? Also change
+  the wording to "go-local to move", that should give more space to the Thread location".
+  Then: "move the "go-to" part a bit to the top right corner ? and expand a bit the left side so
+  that it has more place to fit, and should no longer require 3 rows"
