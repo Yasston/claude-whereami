@@ -1,6 +1,6 @@
 {
   "name": "whereami",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Shows at a glance whether this session runs on your own machine or in a cloud container, and moves a session between them with /go-local and /go-cloud",
   "author": { "name": "Yassine" },
   "userConfig": {

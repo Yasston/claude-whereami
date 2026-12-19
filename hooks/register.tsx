@@ -61,7 +61,8 @@ const GO_CLOUD_STEPS = [
     'a summary of what remains to do. It pushes the branch itself. Give its link in one ' +
     'line and stop.',
   '- Anywhere else, or where that tool is missing or can\'t move this session (an SSH ' +
-    'session, say; if I decline its card, stop there): push the branch with ' +
+    'session, or one driven over Remote Control, such as a project thread on my machine: ' +
+    'the app moves only a session I drive in it; if I decline its card, stop there): push the branch with ' +
     '`git push -u origin <branch>`, and write a hand-over for the cloud session to a ' +
     'new file made with `mktemp`: the goal, what is done, what remains, decisions and ' +
     'open questions, the branch. Then give me one line to paste in a new terminal on ' +

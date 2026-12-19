@@ -12,10 +12,11 @@ account, which takes up `main` by itself; the CLI's own install was updated with
 
 ## Next
 
-0. Draft PR `whereami/thread-commands` (0.7.0): a /command sent to a project thread as a message
+0. Draft PR `whereami/thread-commands` (0.8.0, after #8's 0.7.0): a /command sent to a project thread as a message
    (always, in a cloud thread) never runs; Claude now answers it through the mod's `command`
    tool. Waits on the person's choice and review. Why the laptop thread once sent `/go-local` as
-   a message, while `/go-cloud` ran, is not known
+   a message, while `/go-cloud` ran, is not known. Continue in cloud refuses a session driven
+   over Remote Control: `/go-cloud` then takes the paste-a-line road
 
 1. The person tries 0.6.0 in the desktop app: the band and its `/go-cloud` hint, no pane,
    `/go-cloud` through Continue in cloud, and whether Claude starts by itself

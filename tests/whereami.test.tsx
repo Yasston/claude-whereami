@@ -141,6 +141,7 @@ test('/go-cloud on the laptop has Claude commit, then continue in the cloud', as
   expect(steps).toContain('mcp__ccd_session__move_to_cloud')
   expect(steps).toContain('claude --cloud')
   expect(steps).toContain('never run it yourself')
+  expect(steps).toContain('driven over Remote Control')
 })
 
 test('/go-cloud in a cloud container has nothing to move', async ($, on) => {
