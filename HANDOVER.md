@@ -11,14 +11,15 @@ starts with ☁.
 A project's thread pane draws the band for a laptop thread (Remote Control), never for a cloud
 one: that panel asks a mod for its pane and its backdrop alone (see `.claude/CLAUDE.md`).
 
-`whereami/side-pane-strip` (0.11.0, draft PR): a small docked pane (place, link, Go local or Go
+`whereami/side-pane-strip` (0.11.0, #16): a small docked pane (place, link, Go local or Go
 cloud button) and a half-transparent strip under the reply box, both in the place's color
 (Q-10). A throwaway mod drew both in a cloud thread and in a laptop thread; WhereAmI's own copy
 is tested by `./check.sh` (29 tests), not yet seen in the app.
 
-`whereami/pane-facts` (0.12.0, PR stacked on the pane's): the pane's facts (Q-11) and the
-plugins with their tokens (Q-12). Each source was read live from a mod in a cloud thread first;
-`./check.sh` passes (38 tests); a renamed copy ran as a dev mod in that thread.
+`whereami/pane-facts` (0.12.0, #17, stacked on #16): the pane's facts (Q-11), the plugins
+with their tokens and the skills used (Q-12, Q-13), and the band's hint in place of the
+button. Each source was read live from a mod in a cloud thread first; `./check.sh` passes (38
+tests); a renamed copy ran as a dev mod in that thread.
 
 ## Next
 

@@ -16,14 +16,14 @@ status line shows the place and Remote Control, and `/whereami` prints all of it
 ## The pane and the strip, in the desktop app
 
 Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
-place on its color, the session's link in the same color, and a **Go local** or **Go cloud**
-button that puts the command in the reply box. Under the reply box, a thin, half-transparent
+place on its color, the band's hint (the command that moves the session) and the session's
+link in the same color. Under the reply box, a thin, half-transparent
 strip takes the same color: amber in the cloud, green on your machine. The pane asks for 24
 columns, the narrowest Claude Code docks a pane, and the **Pane width** setting (in the plugin's
 settings) asks for more. The desktop app keeps a width you dragged the pane to, and goes no
 narrower than its own minimum (30 columns in a project thread).
 
-Under the button, the pane shows what it can read of the session, and leaves out a section with
+Below them, the pane shows what it can read of the session, and leaves out a section with
 nothing to show:
 
 - **Git:** the branch, how many files changed, whether it is pushed, and its pull request with
@@ -35,7 +35,9 @@ nothing to show:
   prompts and, in a cloud session, the wakes claude.ai holds for it
 - **Plugins:** each plugin you added, with the tokens it puts in the context: its skills'
   descriptions, its loaded tools' definitions, and its tools' calls and results so far (Claude
-  Code's own count, as `/context` makes it, estimated locally)
+  Code's own count, as `/context` makes it, estimated locally). Under each plugin, the skills
+  Claude used in the session, each with an estimate of the tokens its text added (about four
+  characters a token)
 - **On disk:** the repository's folder, and Claude's own files for the project (its transcripts)
 - **Container,** in the cloud: the disk used and left, and how long the container has run
 
