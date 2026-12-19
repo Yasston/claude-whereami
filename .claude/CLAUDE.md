@@ -1,0 +1,49 @@
+# WhereAmI: notes for Claude
+
+A Claude Code mod (a plugin of function hooks) that shows where a session runs: a green LOCAL or
+amber CLOUD band above the prompt, the same text in the status line, `/whereami`, `/go-local`
+(cloud → laptop), `/go-cloud` (laptop → cloud), and ☁ in front of a cloud project thread's title.
+People install it from this repository's marketplace (`Yasston/claude-whereami`). See README.md.
+
+## The code
+
+- `hooks/place.ts`: pure helpers (the label, the repository from a remote, the `/go-local` line)
+- `hooks/register.tsx`: the hooks: commands, band, status line, thread titles
+- `tests/whereami.test.tsx`: run by `claude plugin test`
+- Cloud or not comes from `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_SESSION_ID`: the
+  engine has no API for it
+
+## Working here
+
+- Load the `way-of-working` and `plugin-authoring` skills before changing code
+- `./check.sh` is the one check: `claude plugin validate --strict`, then the tests. On the
+  laptop `claude` is not on the PATH: use the desktop app's own, newest first:
+  `CLAUDE=$(ls ~/.config/Claude/claude-code/*/*/claude | sort -V | tail -1) ./check.sh`.
+  Node and `tsc` are not installed; validate does the type check
+- Branches `whereami/<topic>`, draft PRs with `gh` (set up on the laptop). Never push to `main`
+- Bump `version` in `.claude-plugin/plugin.json` for any change users see: installed copies
+  update on a new version
+- Never edit the installed copy in `~/.claude/plugins/marketplaces/whereami`
+- Import the plugin's own files without a suffix (`'./place'`): the validator refuses `.ts`
+
+## What the platform does not allow (found 2026-12-19, Claude Code 2.1.353)
+
+- **A command can't start Claude's turn.** `$.prompt.submit` from a `command.run` hook is
+  refused (with `consent`, unawaited, or `wait: false`), though the API reference documents it:
+  reported as anthropics/claude-code#118676. `/go-local` and `/go-cloud` try it, then leave
+  their steps as notes and ask the person to send any message. Once it is fixed, they start
+  Claude by themselves; the fallback can then go
+- **`claude --cloud "<task>"` needs an interactive terminal**: Claude's own shell can't run it,
+  so `/go-cloud` in a terminal gives the person a line to paste
+- **A terminal session can't move to the cloud with its conversation** (the CLI handoff is
+  one-way). Only the desktop app's Continue in cloud moves one, with a summary; the model
+  reaches it as `mcp__ccd_session__move_to_cloud`, in local desktop sessions only
+- **Testing:** the test kit refuses the same submit, so the tests accept either outcome
+  (`stepsSent`). A headless `claude -p` on the laptop isn't signed in (the app signs in its
+  own way): it runs hooks (`--plugin-dir`, `--debug-file`) but no model turn. Rename the copy's
+  plugin first, or it clashes with the installed `whereami`
+
+## Records, at the repository's root
+
+- `HANDOVER.md`: where the work stands and what comes next
+- `DECISIONS.md`: what the person decided, in their words
