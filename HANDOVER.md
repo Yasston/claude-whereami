@@ -21,9 +21,9 @@ WhereAmI's own pane is not yet seen in the app, nor the button with cache-tax re
 
 1. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
    Control facts not yet seen there), and adds cache-tax to his claude.ai account
-2. Try the keep-warm button with cache-tax loaded. cache-tax gives other mods
-   `$.cacheTax.status()` (keepwarm on, off or stopped, guard, cold): the pane could show its real
-   state instead of "not set here"
+2. Try the keep-warm button and the cache-tax section with cache-tax really loaded: the pane
+   reads `$.cacheTax.status()` without listing cache-tax as a dependency (a dependency that is
+   off or absent disables its dependent), so only tests have seen it
 3. Follow these issues of anthropics/claude-code closely:
    - #118676: once fixed, the "send any message" fallback can go
    - #115613 and #106320: once fixed, the band shows in cloud project threads too

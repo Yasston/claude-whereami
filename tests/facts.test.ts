@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cacheLine, gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import { cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, parseDf, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import type { CacheTaxStatus } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
   expect(gitLine(parseGit('# branch.oid abc\n# branch.head new\n'))).toBe('no changes · not pushed')
@@ -68,6 +69,44 @@ test("each plugin counts its skills, its loaded tools, its tools' calls and resu
 
 test('df without its figures reads as nothing', () => {
   expect(parseDf('df: /x: No such file\n')).toBeNull()
+})
+
+const CACHE_TAX: CacheTaxStatus = {
+  keepwarm: 'on', leftMs: (5 * 60 + 12) * 60_000, always: false, alwaysMs: null, autoWarm: true,
+  guard: 'refuse', guardFloorUsd: null, guardLimits: null, cold: false, cacheTtlMs: 3_600_000,
+  stopped: null, coldWrites: 1, pingSkipped: false, idlePingUsd: null,
+}
+
+test('cache-tax\'s state reads as one fact a row', () => {
+  expect(cacheTaxSummary(CACHE_TAX)).toBe('on · 5 h 12 min left')
+  expect(cacheTaxRows(CACHE_TAX)).toEqual([
+    'Keep warm: on · 5 h 12 min left',
+    'Always: off',
+    'After a cold write: keeps warm 3 h by itself',
+    'Cold message: asks first',
+    'Cache: warm · lasts 1 h',
+    'Cold writes this session: 1',
+  ])
+})
+
+test('cache-tax\'s guard modes, a stopped keep-warm and a paused one read in words', () => {
+  const rows = (s: Partial<CacheTaxStatus>) => cacheTaxRows({ ...CACHE_TAX, ...s })
+  expect(rows({ guard: 'warn' })).toContain('Cold message: sends it, shows the price')
+  expect(rows({ guardFloorUsd: 5 })).toContain('Cold message: asks from $5.00')
+  expect(rows({ guardLimits: { reservePercent: 15, ceilingUsd: 20, fableAndMythos: false } }))
+    .toContain('Cold message: asks at 15 % of a plan window left or from $20, and on every Fable')
+  expect(rows({ keepwarm: 'stopped', stopped: 'a ping read nothing from the cache' })[0])
+    .toBe('Keep warm: stopped · a ping read nothing from the cache')
+  expect(rows({ pingSkipped: true, idlePingUsd: 0.12 })).toEqual(expect.arrayContaining([
+    'Keep warm: on · 5 h 12 min left · paused',
+    'Pings paused at this break\'s spending limit',
+    'Pings this break: $0.12',
+  ]))
+  expect(rows({ always: true, alwaysMs: 6 * 3_600_000, cold: null, cacheTtlMs: null, autoWarm: false })).toEqual(expect.arrayContaining([
+    'Always: on · until 6 h after the last turn',
+    'After a cold write: stays off',
+    'Cache: unknown',
+  ]))
 })
 
 test('the cache says when it lapses, or what a cold one costs', () => {

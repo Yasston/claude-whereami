@@ -16,7 +16,7 @@ import {
   statusText,
 } from './place'
 import type { Place } from './place'
-import { NO_FACTS, readQuick, readSlow, readTurnEnd } from './gather'
+import { NO_FACTS, readCacheTax, readQuick, readSlow, readTurnEnd } from './gather'
 import type { Facts } from './gather'
 import { ACCENT, factSections, placeRows } from './pane'
 import type { KeepWarmState } from '../types'
@@ -248,11 +248,12 @@ const openSections = atom({ plugin: 'whereami', key: 'open' } as const, [] as st
 // cache-tax's keep-warm as the pane last switched it this session, with its
 // reply; unknown (null) until then. cache-tax (karanb192/cache-tax) is a plugin
 // of its own: the pane runs its /keepwarm command, which a typed slash command
-// can't do in a cloud project thread.
+// can't do in a cloud project thread, then reads its state again (facts.cacheTax).
 const keepWarm = atom({ plugin: 'whereami', key: 'keepWarm' } as const, null as KeepWarmState)
 
 const switchKeepWarm = async ($: EngineInterface, isOn: boolean): Promise<void> => {
   const reply = (await $.command.run({ command: 'keepwarm', args: isOn ? '' : 'off' })).text ?? ''
+  facts = { ...facts, cacheTax: await readCacheTax($) }
   await update($, keepWarm, () => ({ isOn: isOn && !/is off|takes a window/.test(reply), text: reply }))
 }
 

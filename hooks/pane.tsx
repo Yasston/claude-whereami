@@ -1,6 +1,6 @@
 import type { Elements, RenderNode } from 'claude-code'
 
-import { NO_PLUGIN, cacheLine, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
+import { NO_PLUGIN, cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, prLine, size, span, tokens } from './facts'
 import type { Facts, Storage } from './gather'
 import type { KeepWarmState } from '../types'
 import { labelRows } from './place'
@@ -96,18 +96,22 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
     level(ui, limit.percentUsed),
   ])))
 
+  // cache-tax's own word where it gives it, else what the pane last switched it to.
+  const ct = f.cacheTax
+  const isOn = ct === null ? warm.state?.isOn === true : ct.keepwarm === 'on'
+  const state = ct !== null ? cacheTaxSummary(ct) : warm.state === null ? 'not set here' : warm.state.isOn ? 'on' : 'off'
   if (f.usage !== null) {
     const cost = f.usage.cost === undefined ? '' : `$${f.usage.cost.usd.toFixed(2)} · `
     const cache = f.usage.promptCache
     sections.push(section(ui, 'Session', [
       line(`${cost}${span(now - f.usage.startedAt)}`),
       ...(cache === undefined ? [] : [line(cacheLine(cache, now))]),
-      ...(f.plugins.some(plugin => plugin.name === 'cache-tax')
+      ...(ct !== null || f.plugins.some(plugin => plugin.name === 'cache-tax')
         ? [
             <Box gap={1} alignItems="center" key="keep-warm">
-              <Box flexGrow={1}>{line(`Keep warm (cache-tax): ${warm.state === null ? 'not set here' : warm.state.isOn ? 'on' : 'off'}`)}</Box>
-              <Button key="keep-warm" onPress={() => warm.turn(warm.state?.isOn !== true)}>
-                {warm.state?.isOn === true ? 'Turn off' : 'Turn on'}
+              <Box flexGrow={1}>{line(`Keep warm (cache-tax): ${state}`)}</Box>
+              <Button key="keep-warm" onPress={() => warm.turn(!isOn)}>
+                {isOn ? 'Turn off' : 'Turn on'}
               </Button>
             </Box>,
             ...(warm.state === null || warm.state.text === '' ? [] : [<Text size="caption" dimColor wrap="truncate">{warm.state.text}</Text>]),
@@ -115,6 +119,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
         : [<Text size="caption" dimColor>Keep warm: add cache-tax to your claude.ai account</Text>]),
     ]))
   }
+  if (ct !== null) sections.push(folding(ui, 'cache-tax', cacheTaxSummary(ct), cacheTaxRows(ct).map(line), fold))
 
   const work = [
     ...f.agents.map(agent => line(`Agent: ${agent.description}`)),
