@@ -429,8 +429,9 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pane: a small band (the place and, beside it in smaller type, a shorter
-  // hint, white on the place's color), the session's link, then the facts. Links and levels are
+  // The pane: a small band (the place at full width on the left, a shorter hint
+  // in smaller type in the top right corner, white on the place's color), the
+  // session's link, then the facts. Links and levels are
   // one blue wherever the session runs.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const p = await getPlace($)
@@ -442,9 +443,9 @@ export const register: Register = (on, options) => {
       update($, openSections, list => (list.includes(title) ? list.filter(t => t !== title) : [...list, title]))
     return (
       <Box flexDirection="column" gap="sm">
-        <Box backgroundColor={placeColor(p.isCloud)} paddingX={1} gap={1} alignItems="center">
-          {placeRows(ui, p, 'footnote')}
-          <Box flexDirection="column" flexShrink={1}>
+        <Box backgroundColor={placeColor(p.isCloud)} paddingX={1} gap={1} alignItems="flex-start" justifyContent="space-between">
+          <Box flexShrink={0}>{placeRows(ui, p, 'footnote')}</Box>
+          <Box flexDirection="column" alignItems="flex-end" flexShrink={1}>
             {paneHint(p, bridgeId !== null).map(row => <Text color="#ffffff" size="caption">{row}</Text>)}
           </Box>
         </Box>
