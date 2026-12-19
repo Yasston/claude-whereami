@@ -6,7 +6,10 @@ import {
   isRenameThread,
   label,
   localFolder,
+  remoteControlFromOutput,
+  remoteControlLabel,
   repoFromRemote,
+  statusText,
 } from './place'
 import type { Place } from './place'
 
@@ -33,6 +36,19 @@ let place: Place | null = null
 const getPlace = async ($: EngineInterface): Promise<Place> => {
   if (place === null) place = await findPlace($)
   return place
+}
+
+// Remote Control, in a session on your machine: on from the start where your
+// settings say so (remoteControlAtStartup, which only your own settings can
+// turn on), then as /remote-control leaves it.
+// shortcut: the engine tells a plugin nothing of Remote Control, so a launch
+// with --rc or `claude remote-control` goes unseen; read it from the engine once it can.
+let isRemoteControlOn = false
+
+const showRemoteControl = async ($: EngineInterface, isOn: boolean): Promise<void> => {
+  isRemoteControlOn = isOn
+  $.ui.status(statusText(await getPlace($), isOn))
+  $.ui.invalidate('ui.render')
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -112,8 +128,18 @@ export const register: Register = (on, options) => {
       name: 'go-cloud',
       description: 'Move this local session to the cloud: commit the work, then continue it there',
     })
-    $.ui.status(label(p))
+    const atStartup = p.isCloud ? false : await $.settings.read({ key: 'remoteControlAtStartup' })
+    await showRemoteControl($, atStartup === true)
     return next(e)
+  })
+
+  on('command.run', { command: 'remote-control' }, async ($, e, next) => {
+    const result = await next(e)
+    if ((await getPlace($)).isCloud) return result
+    const isOn = remoteControlFromOutput(result.text ?? '')
+    if (isOn === null) $.ui.log(`/remote-control said nothing on or off: ${result.text ?? '(no text)'}`, { to: 'debug' })
+    else await showRemoteControl($, isOn)
+    return result
   })
 
   on('prompt.compose', async ($, e, next) => {
@@ -139,8 +165,10 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'whereami' }, async $ => {
     const p = await getPlace($)
-    const id = p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`
-    return { text: `${label(p)}${id}` }
+    const detail = p.isCloud
+      ? (p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`)
+      : `\n${remoteControlLabel(isRemoteControlOn)}`
+    return { text: `${label(p)}${detail}` }
   })
 
   on('command.run', { command: 'go-local' }, async $ => {
@@ -214,7 +242,9 @@ export const register: Register = (on, options) => {
           {label(p)}
         </Text>
         <Text color="#ffffff">
-          {p.isCloud ? ' · /go-local moves it to your machine' : ' · /go-cloud moves it to the cloud'}
+          {p.isCloud
+            ? ' · /go-local moves it to your machine'
+            : ` · ${remoteControlLabel(isRemoteControlOn)} · /go-cloud moves it to the cloud`}
         </Text>
       </Box>
     )

@@ -71,6 +71,7 @@ test('on the laptop the band says LOCAL with the machine name, and offers /go-cl
     const text = await ui.find({ type: 'Text', text: /LOCAL/ })
     expect(text?.text).toContain('my-laptop')
     expect(await ui.find({ type: 'Text', text: /\/go-cloud moves it to the cloud/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /\/go-local/ })).toBeUndefined()
     await ui.unmount()
   }
@@ -84,8 +85,39 @@ test('in a cloud container the band says CLOUD, and offers /go-local', async ($,
     expect(text?.text).toContain('runner-abc')
     expect(await ui.find({ type: 'Text', text: /\/go-local moves it to your machine/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /\/go-cloud/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Remote Control/ })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
+test('on the laptop, Remote Control shows on where the settings start it', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('settings.read', () => ({ value: { remoteControlAtStartup: true } }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
+  await ui.unmount()
+  expect((await $.command.run({ ...RUN, command: 'whereami' })).text).toContain('Remote Control on')
+})
+
+test('on the laptop, the band follows what /remote-control leaves', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  let said = 'Remote Control is connected.'
+  on('command.run', { command: 'remote-control' }, () => ({ text: said }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
+  said = 'Remote Control disconnected.'
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
+  said = 'Something else entirely.'
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('/go-local in the cloud gives the command and has Claude push', async ($, on) => {

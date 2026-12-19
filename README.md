@@ -2,7 +2,8 @@
 
 A Claude Code plugin that shows, at a glance, where the current session runs:
 
-- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with `/go-cloud` to move it to the cloud
+- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with whether Remote Control is on, and `/go-cloud` to move
+  it to the cloud
 - **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with `/go-local` to move it to your machine
 
 The same text goes in the status line, and `/whereami` prints it.
@@ -92,6 +93,12 @@ Put them before any `exit` in the script: lines after it never run.
 
 Cloud sessions set `CLAUDE_CODE_REMOTE=true` and name themselves in `CLAUDE_CODE_REMOTE_SESSION_ID`.
 The machine name is `HOSTNAME`, or `/etc/hostname`.
+
+Claude Code tells a plugin nothing of Remote Control, so on your machine WhereAmI shows it on where
+your settings start it (`remoteControlAtStartup`, set in `/config`), then follows what
+`/remote-control` says it left. A session started with `--rc` or by `claude remote-control` shows
+off until `/remote-control` runs in it. A cloud session has no Remote Control: it is on claude.ai
+already.
 
 ## Developing
 

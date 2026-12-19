@@ -23,3 +23,5 @@ None.
   it yourself": Claude stops at passing checks and gives the steps
 - **Q-07 (2026-12-19) Report the refused submit to Anthropic.** "Yes, post it":
   anthropics/claude-code#118676
+- **Q-08 (2026-12-19) The band shows whether Remote Control is on.** "I want you to add a mention
+  on the band that shows if Remote-Control is enabled or not" (#8)
