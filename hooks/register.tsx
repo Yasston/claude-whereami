@@ -6,8 +6,11 @@ import {
   isRenameThread,
   label,
   localFolder,
+  remoteControlFromOutput,
+  remoteControlLabel,
   repoFromRemote,
   sessionLink,
+  statusText,
 } from './place'
 import type { Place } from './place'
 
@@ -34,6 +37,19 @@ let place: Place | null = null
 const getPlace = async ($: EngineInterface): Promise<Place> => {
   if (place === null) place = await findPlace($)
   return place
+}
+
+// Remote Control, in a session on your machine: on from the start where your
+// settings say so (remoteControlAtStartup, which only your own settings can
+// turn on), then as /remote-control leaves it.
+// shortcut: the engine tells a plugin nothing of Remote Control, so a launch
+// with --rc or `claude remote-control` goes unseen; read it from the engine once it can.
+let isRemoteControlOn = false
+
+const showRemoteControl = async ($: EngineInterface, isOn: boolean): Promise<void> => {
+  isRemoteControlOn = isOn
+  $.ui.status(statusText(await getPlace($), isOn))
+  $.ui.invalidate('ui.render')
 }
 
 // A session on this machine has a claude.ai id only while Remote Control is on,
@@ -80,7 +96,8 @@ const GO_CLOUD_STEPS = [
     'a summary of what remains to do. It pushes the branch itself. Give its link in one ' +
     'line and stop.',
   '- Anywhere else, or where that tool is missing or can\'t move this session (an SSH ' +
-    'session, say; if I decline its card, stop there): push the branch with ' +
+    'session, or one driven over Remote Control, such as a project thread on my machine: ' +
+    'the app moves only a session I drive in it; if I decline its card, stop there): push the branch with ' +
     '`git push -u origin <branch>`, and write a hand-over for the cloud session to a ' +
     'new file made with `mktemp`: the goal, what is done, what remains, decisions and ' +
     'open questions, the branch. Then give me one line to paste in a new terminal on ' +
@@ -112,6 +129,91 @@ const startClaude = async (
   return { text: `${text}\n\nSend Claude any message (such as: go) and it starts.`, context: [steps] }
 }
 
+const COMMANDS = ['whereami', 'go-local', 'go-cloud'] as const
+type Command = (typeof COMMANDS)[number]
+const isCommand = (value: unknown): value is Command =>
+  COMMANDS.some(command => command === value)
+
+// The tool Claude calls in a project thread when a /command reaches it as a
+// message, which never runs as a command (every message typed in a cloud thread).
+const COMMAND_TOOL = 'mcp__whereami__command'
+
+const THREAD_COMMANDS =
+  'WhereAmI: in this project thread, a message from the person that is only ' +
+  `${COMMANDS.map(command => `/${command}`).join(', ')} is a WhereAmI command that ` +
+  `did not run. Call the ${COMMAND_TOOL} tool with it (load it with ToolSearch if ` +
+  'it is deferred), then follow its answer.'
+
+// What a command says to the person, and the steps it leaves Claude, if any.
+type Answer = { text: string; steps?: string }
+
+const answerCommand = async (
+  $: EngineInterface,
+  command: Command,
+  root: string,
+  workspaces: string,
+): Promise<Answer> => {
+  const p = await getPlace($)
+  if (command === 'whereami') {
+    const rc = p.isCloud ? '' : `\n${remoteControlLabel(isRemoteControlOn)}`
+    const link = await findLink($, p)
+    return { text: `${label(p)}${rc}${link === null ? '' : `\nOpen this session: ${link}`}` }
+  }
+  if (command === 'go-local' && !p.isCloud) {
+    return { text: `Nothing to move: this session already runs on ${p.machine}.` }
+  }
+  if (command === 'go-cloud' && p.isCloud) {
+    return { text: `Nothing to move: this session already runs in a cloud container (${p.machine}).` }
+  }
+  const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
+  if (command === 'go-cloud') {
+    if (repo === null) {
+      return {
+        text:
+          'This session\'s folder has no git repository with a remote, so a cloud ' +
+          'session can\'t start from its branch.',
+      }
+    }
+    const text = [
+      `Moving this session to the cloud (${repo.slug}). Claude commits the work in progress, then:`,
+      '- in the desktop app, it uses Continue in cloud: you confirm, the cloud session',
+      '  starts from a summary of this conversation, and this one is archived;',
+      '- anywhere else, it pushes the branch and gives you one line to paste in a',
+      '  terminal, which starts a cloud session from a hand-over; this one stays.',
+    ].join('\n')
+    return { text, steps: GO_CLOUD_STEPS }
+  }
+  if (repo === null) {
+    return {
+      text:
+        'This session has no GitHub repository, so it can\'t be resumed elsewhere ' +
+        'with its branch. In a terminal on your machine, run: claude --teleport',
+    }
+  }
+  const folder = localFolder(repo, root, workspaces)
+  const line = goLocalCommand(repo, folder, p.sessionId)
+  if (line === null) {
+    return {
+      text:
+        `The local folder set for ${repo.slug} ("${folder}") holds characters ` +
+        'a shell would misread; fix it in the plugin\'s settings (whereami → Local checkouts).',
+    }
+  }
+  const text = [
+    `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
+    '1. Claude commits and pushes the work in progress.',
+    '2. Then, in a terminal on your machine, paste:',
+    '',
+    `    ${line}`,
+    '',
+    'It clones the repository first if the folder has none, checks out this session\'s',
+    'branch and brings the whole conversation along. The cloud copy stays as it was:',
+    'new work happens on your machine. Run /remote-control there to keep steering',
+    'it from your phone.',
+  ].join('\n')
+  return { text, steps: GO_LOCAL_STEPS }
+}
+
 export const register: Register = (on, options) => {
   const root = typeof options.workspaceRoot === 'string' && options.workspaceRoot !== ''
     ? options.workspaceRoot
@@ -131,18 +233,43 @@ export const register: Register = (on, options) => {
       name: 'go-cloud',
       description: 'Move this local session to the cloud: commit the work, then continue it there',
     })
-    $.ui.status(label(p))
+    await $.tool.register({
+      name: 'command',
+      description:
+        'Runs a WhereAmI command (whereami, go-local or go-cloud) for a project thread, ' +
+        'where a typed slash command does not run: answers what to tell the person, ' +
+        'and the steps to take, if any.',
+      inputSchema: {
+        type: 'object',
+        properties: { command: { type: 'string', enum: [...COMMANDS] } },
+        required: ['command'],
+      },
+      isReadOnly: true,
+      searchHint: 'whereami go-local go-cloud command',
+    })
+    const atStartup = p.isCloud ? false : await $.settings.read({ key: 'remoteControlAtStartup' })
+    await showRemoteControl($, atStartup === true)
     return next(e)
+  })
+
+  on('command.run', { command: 'remote-control' }, async ($, e, next) => {
+    const result = await next(e)
+    if ((await getPlace($)).isCloud) return result
+    const isOn = remoteControlFromOutput(result.text ?? '')
+    if (isOn === null) $.ui.log(`/remote-control said nothing on or off: ${result.text ?? '(no text)'}`, { to: 'debug' })
+    else await showRemoteControl($, isOn)
+    return result
   })
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    const isThread = e.tools.some(isRenameThread)
-    if (!isThread || !(await getPlace($)).isCloud) return composed
+    if (!e.tools.some(isRenameThread)) return composed
+    const isCloud = (await getPlace($)).isCloud
     return {
       sections: [
         ...composed.sections,
-        { id: 'whereami:mark-title', text: MARK_TITLE, scope: 'session' },
+        { id: 'whereami:thread-commands', text: THREAD_COMMANDS, scope: 'session' },
+        ...(isCloud ? [{ id: 'whereami:mark-title', text: MARK_TITLE, scope: 'session' } as const] : []),
       ],
     }
   })
@@ -156,70 +283,25 @@ export const register: Register = (on, options) => {
     return next(marked)
   })
 
-  on('command.run', { command: 'whereami' }, async $ => {
-    const p = await getPlace($)
-    const link = await findLink($, p)
-    return { text: link === null ? label(p) : `${label(p)}\nOpen this session: ${link}` }
-  })
+  // The three commands answer the same whether typed in a session (command.run)
+  // or relayed from a project thread, where nothing runs as a command and
+  // Claude asks the tool below instead.
+  for (const command of COMMANDS) {
+    on('command.run', { command }, async $ => {
+      const answer = await answerCommand($, command, root, workspaces)
+      return answer.steps === undefined
+        ? { text: answer.text }
+        : startClaude($, command, answer.text, answer.steps)
+    })
+  }
 
-  on('command.run', { command: 'go-local' }, async $ => {
-    const p = await getPlace($)
-    if (!p.isCloud) {
-      return { text: `Nothing to move: this session already runs on ${p.machine}.` }
-    }
-    const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
-    if (repo === null) {
-      return {
-        text:
-          'This session has no GitHub repository, so it can\'t be resumed elsewhere ' +
-          'with its branch. In a terminal on your machine, run: claude --teleport',
-      }
-    }
-    const folder = localFolder(repo, root, workspaces)
-    const command = goLocalCommand(repo, folder, p.sessionId)
-    if (command === null) {
-      return {
-        text:
-          `The local folder set for ${repo.slug} ("${folder}") holds characters ` +
-          'a shell would misread; fix it in the plugin\'s settings (whereami → Local checkouts).',
-      }
-    }
-    const text = [
-      `To continue this session on your machine (${repo.slug}, folder ${folder}):`,
-      '1. Claude commits and pushes the work in progress.',
-      '2. Then, in a terminal on your machine, paste:',
-      '',
-      `    ${command}`,
-      '',
-      'It clones the repository first if the folder has none, checks out this session\'s',
-      'branch and brings the whole conversation along. The cloud copy stays as it was:',
-      'new work happens on your machine. Run /remote-control there to keep steering',
-      'it from your phone.',
-    ].join('\n')
-    return startClaude($, 'go-local', text, GO_LOCAL_STEPS)
-  })
-
-  on('command.run', { command: 'go-cloud' }, async $ => {
-    const p = await getPlace($)
-    if (p.isCloud) {
-      return { text: `Nothing to move: this session already runs in a cloud container (${p.machine}).` }
-    }
-    const repo = repoFromRemote((await $.session.repo())?.remote ?? null)
-    if (repo === null) {
-      return {
-        text:
-          'This session\'s folder has no git repository with a remote, so a cloud ' +
-          'session can\'t start from its branch.',
-      }
-    }
-    const text = [
-      `Moving this session to the cloud (${repo.slug}). Claude commits the work in progress, then:`,
-      '- in the desktop app, it uses Continue in cloud: you confirm, the cloud session',
-      '  starts from a summary of this conversation, and this one is archived;',
-      '- anywhere else, it pushes the branch and gives you one line to paste in a',
-      '  terminal, which starts a cloud session from a hand-over; this one stays.',
-    ].join('\n')
-    return startClaude($, 'go-cloud', text, GO_CLOUD_STEPS)
+  on('tool.run', { tool: COMMAND_TOOL }, async ($, e) => {
+    const command: unknown = (e as { command?: unknown }).command
+    if (!isCommand(command)) return { deny: `command must be one of ${COMMANDS.join(', ')}` }
+    const answer = await answerCommand($, command, root, workspaces)
+    const reply = `Reply to the person with this, as it is:\n\n${answer.text}`
+    // A registered tool's result is text (Claude Code 2.1.353 refuses an object).
+    return { result: answer.steps === undefined ? reply : `${reply}\n\nThen do these steps:\n${answer.steps}` }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -233,7 +315,9 @@ export const register: Register = (on, options) => {
           {label(p)}
         </Text>
         <Text color="#ffffff">
-          {p.isCloud ? ' · /go-local moves it to your machine' : ' · /go-cloud moves it to the cloud'}
+          {p.isCloud
+            ? ' · /go-local moves it to your machine'
+            : ` · ${remoteControlLabel(isRemoteControlOn)} · /go-cloud moves it to the cloud`}
         </Text>
       </Box>
     )

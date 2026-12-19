@@ -2,7 +2,8 @@
 
 A Claude Code plugin that shows, at a glance, where the current session runs:
 
-- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with `/go-cloud` to move it to the cloud
+- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with whether Remote Control is on, and `/go-cloud` to move
+  it to the cloud
 - **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with `/go-local` to move it to your machine
 
 The same text goes in the status line, and `/whereami` prints it, with the session's link
@@ -16,6 +17,11 @@ In a project's thread that runs in the cloud, the thread's title starts with **�
 thread list and the thread's header show it in any app, the desktop app included. WhereAmI asks
 Claude to rename the thread once, keeping its title, and puts the mark in front of every title
 the thread is given. Threads on your machine keep their titles as they are.
+
+A slash command sent to a project thread as a message, as every message typed in a cloud thread
+is, never runs as a command. In any project thread, WhereAmI tells Claude that a message which is
+only `/whereami`, `/go-local` or `/go-cloud` is one of its commands: Claude asks the mod for the
+command's answer, through the mod's `command` tool, replies with it, and takes its steps.
 
 ## Moving a cloud session back to your machine
 
@@ -97,6 +103,12 @@ Cloud sessions set `CLAUDE_CODE_REMOTE=true` and name themselves in `CLAUDE_CODE
 The machine name is `HOSTNAME`, or `/etc/hostname`. On your machine, the Remote Control id is
 `bridgeSessionId` in Claude Code's own record of the session, `~/.claude/sessions/<pid>.json`:
 undocumented, so a new Claude Code may move it, and `/whereami` then shows no link.
+
+Claude Code tells a plugin nothing of Remote Control, so on your machine WhereAmI shows it on where
+your settings start it (`remoteControlAtStartup`, set in `/config`), then follows what
+`/remote-control` says it left. A session started with `--rc` or by `claude remote-control` shows
+off until `/remote-control` runs in it. A cloud session has no Remote Control: it is on claude.ai
+already.
 
 ## Developing
 

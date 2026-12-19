@@ -71,6 +71,7 @@ test('on the laptop the band says LOCAL with the machine name, and offers /go-cl
     const text = await ui.find({ type: 'Text', text: /LOCAL/ })
     expect(text?.text).toContain('my-laptop')
     expect(await ui.find({ type: 'Text', text: /\/go-cloud moves it to the cloud/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /\/go-local/ })).toBeUndefined()
     await ui.unmount()
   }
@@ -84,8 +85,40 @@ test('in a cloud container the band says CLOUD, and offers /go-local', async ($,
     expect(text?.text).toContain('runner-abc')
     expect(await ui.find({ type: 'Text', text: /\/go-local moves it to your machine/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /\/go-cloud/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Remote Control/ })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
+test('on the laptop, Remote Control shows on where the settings start it', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('settings.read', () => ({ value: { remoteControlAtStartup: true } }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('tool.register', (_, e) => ({ value: { tool: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
+  await ui.unmount()
+  expect((await $.command.run({ ...RUN, command: 'whereami' })).text).toContain('Remote Control on')
+})
+
+test('on the laptop, the band follows what /remote-control leaves', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  let said = 'Remote Control is connected.'
+  on('command.run', { command: 'remote-control' }, () => ({ text: said }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
+  said = 'Remote Control disconnected.'
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
+  said = 'Something else entirely.'
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('/go-local in the cloud gives the command and has Claude push', async ($, on) => {
@@ -141,6 +174,7 @@ test('/go-cloud on the laptop has Claude commit, then continue in the cloud', as
   expect(steps).toContain('mcp__ccd_session__move_to_cloud')
   expect(steps).toContain('claude --cloud')
   expect(steps).toContain('never run it yourself')
+  expect(steps).toContain('driven over Remote Control')
 })
 
 test('/go-cloud in a cloud container has nothing to move', async ($, on) => {
@@ -169,7 +203,7 @@ test('where the prompt is dropped, the steps wait for the next message', async (
   expect(prompts.length).toBeLessThanOrEqual(1)
 })
 
-test('no pane opens, and the three commands are registered', async ($, on) => {
+test('no pane opens, and the three commands and the tool are registered', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
   const opened: string[] = []
   on('ui.open', (_, e) => {
@@ -181,12 +215,18 @@ test('no pane opens, and the three commands are registered', async ($, on) => {
     registered.push(e.name)
     return { value: { command: e.name } }
   })
+  const tools: string[] = []
+  on('tool.register', (_, e) => {
+    tools.push(e.name)
+    return { value: { tool: e.name } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const result = await $.command.run({ ...RUN, command: 'whereami' })
   expect(result.text).toContain('CLOUD container (runner-abc)')
   expect(opened).toEqual([])
   expect(registered).toEqual(['whereami', 'go-local', 'go-cloud'])
+  expect(tools).toEqual(['command'])
 })
 
 test('in the cloud, a thread title gets the cloud mark, once', async ($, on) => {
@@ -224,14 +264,47 @@ test('in a cloud thread, the model is asked to mark it; outside a thread, not', 
   expect(solo.sections).toEqual([])
 })
 
-test('on the laptop, the system prompt is left alone', async ($, on) => {
+test('in a thread on the laptop, the model is told about the commands, not the mark', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
   on('prompt.compose', () => ({ sections: [] }))
   const { sections } = await $.prompt.compose({
     ...COMPOSE,
     tools: ['mcp__hearthbot__rename_thread'],
   })
-  expect(sections).toEqual([])
+  expect(sections.map(s => s.id)).toEqual(['whereami:thread-commands'])
+  const solo = await $.prompt.compose({ ...COMPOSE, tools: ['Bash'] })
+  expect(solo.sections).toEqual([])
+})
+
+// A command typed in a project thread reaches Claude as a relayed message, so
+// Claude asks the tool, which answers what the command would have said.
+const askTool = async ($: { tool: { call: (e: never) => Promise<unknown> } }, command: string) => {
+  const answer = await $.tool.call({ tool: 'mcp__whereami__command', command } as never)
+  return answer as { result?: string; isError?: boolean; text?: string }
+}
+
+test('in a thread, the tool answers /go-local on the laptop with nothing to move', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const answer = await askTool($, 'go-local')
+  expect(answer.result).toContain('Reply to the person with this, as it is:')
+  expect(answer.result).toContain('already runs on my-laptop')
+  expect(answer.result).not.toContain('Then do these steps')
+})
+
+test('in a thread, the tool answers /go-cloud with the text and the steps', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('session.repo', () => GITHUB_REPO)
+  const answer = await askTool($, 'go-cloud')
+  expect(answer.result).toContain('Moving this session to the cloud (acme/shop)')
+  expect(answer.result).toContain('Then do these steps:')
+  expect(answer.result).toContain('mcp__ccd_session__move_to_cloud')
+})
+
+test('the tool refuses a command that is not one of the three', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const answer = await askTool($, 'rm')
+  expect(answer.isError).toBe(true)
+  expect(answer.text).toContain('whereami, go-local, go-cloud')
 })
 
 test('/whereami gives a cloud session its link, from its cse_ id', async ($, on) => {
