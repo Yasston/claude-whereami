@@ -68,4 +68,6 @@ What the person decided, with their own words where they gave them. Newest last.
   sure also it really is the size used by everything in the current project)." The links and
   bars: "fix the colors of these, choose a non-confusing unique color that wouldn't change
   between cloud or local threads/sessions" (this replaces Q-10's link "in the same color").
-  Blue chosen by Claude; folding sections start closed (Claude's choice)
+  Blue chosen by Claude; folding sections start closed (Claude's choice). Then: "this band is
+  still too large, too bulky...Can you reduce the font of both blocks a bit further ? Also change
+  the wording to "go-local to move", that should give more space to the Thread location"
