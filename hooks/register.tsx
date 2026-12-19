@@ -7,6 +7,7 @@ import {
   label,
   localFolder,
   repoFromRemote,
+  sessionLink,
 } from './place'
 import type { Place } from './place'
 
@@ -33,6 +34,24 @@ let place: Place | null = null
 const getPlace = async ($: EngineInterface): Promise<Place> => {
   if (place === null) place = await findPlace($)
   return place
+}
+
+// A session on this machine has a claude.ai id only while Remote Control is on,
+// so it is read at each ask. shortcut: the engine has no API for it, so this
+// reads Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
+// "bridgeSessionId"), undocumented; drop it once the engine gives the id.
+const findLink = async ($: EngineInterface, p: Place): Promise<string | null> => {
+  if (p.sessionId !== null) return sessionLink(p.sessionId)
+  try {
+    const pid = (await $.process.hookEnv()).CLAUDE_PID
+    const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await $.env.get('HOME')}/.claude`
+    if (pid === undefined || !/^\d+$/.test(pid)) return null
+    const record: unknown = JSON.parse(await $.fs.read(`${config}/sessions/${pid}.json`))
+    const id = (record as { bridgeSessionId?: unknown } | null)?.bridgeSessionId
+    return typeof id === 'string' ? sessionLink(id) : null
+  } catch {
+    return null
+  }
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -139,8 +158,8 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'whereami' }, async $ => {
     const p = await getPlace($)
-    const id = p.sessionId === null ? '' : `\nCloud session: ${p.sessionId}`
-    return { text: `${label(p)}${id}` }
+    const link = await findLink($, p)
+    return { text: link === null ? label(p) : `${label(p)}\nOpen this session: ${link}` }
   })
 
   on('command.run', { command: 'go-local' }, async $ => {
