@@ -71,6 +71,10 @@ None.
   little space on the right to push the "/go-local part", and expand a bit further the left part
   (but don't bring it too close to the go local block please, keep that same distance you have
   now, or about 4 pixels more even."
+  The container's disk (whole machine, Claude's choice to keep it apart): "OK then please, just
+  account for the project's files (all the files) size, and put it under storage. I don't need
+  to know the disk capacity of the Container, and much space other components (like the OS)
+  use". Claude kept the container's uptime, as a line in Session.
 - **Q-14 (2026-12-19) cache-tax keeps the cache warm; WhereAmI shows it and switches it.** The
   ask: "I want to integrate in my mod the best Claude plugin that allows to do kinda of the same
   feature as "Cachebeat"". Then: "explore the bundling option, or also the option of its

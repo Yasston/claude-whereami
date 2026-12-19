@@ -101,6 +101,7 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
     const cache = f.usage.promptCache
     sections.push(section(ui, 'Session', [
       line(`${cost}${span(now - f.usage.startedAt)}`),
+      ...(f.containerUpMs === null ? [] : [line(`Container up ${span(f.containerUpMs)}`)]),
       ...(cache === undefined ? [] : [line(cacheLine(cache, now))]),
       ...(f.plugins.some(plugin => plugin.name === 'cache-tax')
         ? [
@@ -141,12 +142,6 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
     ]
     const total = (s.repo ?? 0) + STORAGE.reduce((sum, [key]) => sum + s[key], 0)
     sections.push(folding(ui, 'Storage footprint', size(total), rows, fold))
-  }
-  if (f.container !== null) {
-    sections.push(section(ui, 'Container', [
-      line(`${size(f.container.used)} used · ${size(f.container.available)} left`),
-      line(`Up ${span(f.container.upMs)}`),
-    ]))
   }
   return sections.filter((s): s is RenderNode => s !== null)
 }

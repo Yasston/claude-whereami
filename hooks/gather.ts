@@ -1,6 +1,6 @@
 import type { AgentInfo, EngineInterface, SessionUsage } from 'claude-code'
 
-import { parseDf, parseDu, parseGit, pluginUses } from './facts'
+import { parseDu, parseGit, pluginUses } from './facts'
 import type { Git, PluginUse, Pr } from './facts'
 
 // Reads the pane's facts through Claude Code. Each reader answers null, or
@@ -40,11 +40,12 @@ export type Facts = TurnEnd & {
   storage: Storage | null
   scheduled: readonly Scheduled[]
   plugins: readonly PluginUse[]
-  container: { used: number; available: number; upMs: number } | null
+  /** How long the cloud container has run; null on the laptop. */
+  containerUpMs: number | null
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], container: null,
+  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], containerUpMs: null,
   effort: null, tasks: [], reminders: [],
 }
 
@@ -73,18 +74,16 @@ export async function readQuick(
   $: EngineInterface,
   root: string | null,
   isCloud: boolean,
-): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'container'>> {
+): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'containerUpMs'>> {
   const git = root === null ? null : await run($, ['git', 'status', '--porcelain=v2', '--branch'], root)
-  const df = isCloud ? await run($, ['df', '-k', root ?? '/']) : null
   const uptime = isCloud ? await settle(() => $.fs.read('/proc/uptime'), '') : ''
-  const disk = df === null ? null : parseDf(df)
   const upSeconds = Number(uptime.split(' ')[0])
   return {
     git: git === null ? null : parseGit(git),
     usage: await settle(() => $.session.usage(), null),
     model: await settle(() => $.session.model(), null),
     agents: (await settle(() => $.agent.list(), [])).filter(agent => RUNNING.has(agent.status)),
-    container: disk === null || !Number.isFinite(upSeconds) ? null : { ...disk, upMs: upSeconds * 1000 },
+    containerUpMs: uptime === '' || !Number.isFinite(upSeconds) ? null : upSeconds * 1000,
   }
 }
 
