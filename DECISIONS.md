@@ -100,3 +100,6 @@ None.
   the cachetax route option A"). WhereAmI's own keep-warm (built first in #18) was dropped.
   Reading cache-tax's own state for the pane: "Yes, please do, show as many info as you can,
   we'll trim later"
+- **Q-18 (2026-12-19) `/go-local` and `/go-cloud` are tested next.** "update all the project's
+  documentation, memory and relevant files, along with handover, that go-local and go-cloud
+  features are still untested both here and in claude cli. The should be tested next"
