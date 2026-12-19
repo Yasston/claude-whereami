@@ -5,6 +5,7 @@ import {
   goLocalCommand,
   isRenameThread,
   label,
+  labelRows,
   localFolder,
   remoteControlLabel,
   repoFromRemote,
@@ -58,19 +59,18 @@ const findBridgeId = async ($: EngineInterface): Promise<string | null> => {
 
 // Remote Control, in a session on your machine, as its record last said; read
 // again at start, every REFRESH_MS, after /remote-control and at /whereami.
-let isRemoteControlOn = false
+let bridgeId: string | null = null
 const REFRESH_MS = 15_000
 
-/** Resolves the session's Remote Control id, if any. */
+/** Reads the record again; resolves the session's link, if it has one. */
 const refreshRemoteControl = async ($: EngineInterface): Promise<string | null> => {
   const p = await getPlace($)
-  const bridgeId = p.isCloud ? null : await findBridgeId($)
-  const isOn = bridgeId !== null
-  const hasChanged = isOn !== isRemoteControlOn
-  isRemoteControlOn = isOn
-  $.ui.status(statusText(p, isOn))
+  const id = p.isCloud ? null : await findBridgeId($)
+  const hasChanged = id !== bridgeId
+  bridgeId = id
+  $.ui.status(statusText(p, id !== null))
   if (hasChanged) $.ui.invalidate('ui.render')
-  return bridgeId
+  return sessionLink(p.sessionId ?? id)
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -158,9 +158,8 @@ const answerCommand = async (
 ): Promise<Answer> => {
   const p = await getPlace($)
   if (command === 'whereami') {
-    const bridgeId = await refreshRemoteControl($)
-    const rc = p.isCloud ? '' : `\n${remoteControlLabel(isRemoteControlOn)}`
-    const link = sessionLink(p.sessionId ?? bridgeId)
+    const link = await refreshRemoteControl($)
+    const rc = p.isCloud ? '' : `\n${remoteControlLabel(bridgeId !== null)}`
     return { text: `${label(p)}${rc}${link === null ? '' : `\nOpen this session: ${link}`}` }
   }
   if (command === 'go-local' && !p.isCloud) {
@@ -305,21 +304,32 @@ export const register: Register = (on, options) => {
     return { result: answer.steps === undefined ? reply : `${reply}\n\nThen do these steps:\n${answer.steps}` }
   })
 
+  // The band: the place in two rows at the left; beside it, Remote Control and
+  // the hint, then the session's link in a smaller size.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const p = await getPlace($)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Link, Text } = $.ui.resolve(e)
     const color = p.isCloud ? '#b45309' : '#15803d'
+    const [where, machine] = labelRows(p)
+    const link = sessionLink(p.sessionId ?? bridgeId)
+    const hint = p.isCloud
+      ? '/go-local to move to your machine'
+      : `${remoteControlLabel(bridgeId !== null)} · /go-cloud to move to cloud`
     return (
-      <Box backgroundColor={color} paddingX={1}>
-        <Text color="#ffffff" weight="semibold">
-          {label(p)}
-        </Text>
-        <Text color="#ffffff">
-          {p.isCloud
-            ? ' · /go-local moves it to your machine'
-            : ` · ${remoteControlLabel(isRemoteControlOn)} · /go-cloud moves it to the cloud`}
-        </Text>
+      <Box backgroundColor={color} paddingX={1} gap={2}>
+        <Box flexDirection="column">
+          <Text color="#ffffff" weight="semibold">{where}</Text>
+          <Text color="#ffffff" weight="semibold">{machine}</Text>
+        </Box>
+        <Box flexDirection="column" flexShrink={1}>
+          <Text color="#ffffff">{hint}</Text>
+          {link === null ? null : (
+            <Link href={link}>
+              <Text color="#ffffff" size="footnote" underline>{link}</Text>
+            </Link>
+          )}
+        </Box>
       </Box>
     )
   })

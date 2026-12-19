@@ -10,12 +10,15 @@ export type Place = {
 
 export type Repo = { slug: string; cloneUrl: string }
 
-export const label = (p: Place): string =>
-  p.isCloud ? `☁ CLOUD container (${p.machine})` : `💻 LOCAL on ${p.machine}`
+/** Where the session runs, in two rows: the place, then the machine. */
+export const labelRows = (p: Place): [string, string] =>
+  p.isCloud ? ['☁ CLOUD container', `(${p.machine})`] : ['💻 LOCAL on', p.machine]
+
+export const label = (p: Place): string => labelRows(p).join(' ')
 
 /** Remote Control is a local session's: a cloud one is on claude.ai already. */
 export const remoteControlLabel = (isOn: boolean): string =>
-  `Remote Control ${isOn ? 'on' : 'off'}`
+  `Remote Control ${isOn ? 'ON' : 'OFF'}`
 
 /** The status line: where the session runs and, on your machine, Remote Control. */
 export const statusText = (p: Place, isRemoteControlOn: boolean): string =>

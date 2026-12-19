@@ -21,7 +21,9 @@ in cloud refuses a session driven over Remote Control: `/go-cloud` then takes th
 road. `./check.sh` passes (19 tests). Not yet tried in a real thread
 
 #13 (0.10.0, draft): Remote Control on or off comes from `bridgeSessionId` too; #8's guess
-(`remoteControlAtStartup`, `/remote-control`'s words) said off in every project thread.
+(`remoteControlAtStartup`, `/remote-control`'s words) said off in every project thread. The band
+now puts the place in two rows, then Remote Control ON/OFF, a shorter hint and the link (footnote
+size) beside it, as the person laid out.
 
 #10 (0.9.0, merged): `/whereami` gives the session's link, `https://claude.ai/code/session_<id>`,
 the only way into a project thread's session in the desktop app. Cloud: from
@@ -34,7 +36,8 @@ Seen working in a laptop thread: `/whereami` gave this thread's own link
 
 1. The person tries 0.9.0 in the desktop app, and a command in a cloud thread: the band and its `/go-cloud` hint, no pane,
    `/go-cloud` through Continue in cloud, and whether Claude starts by itself
-2. The person checks 0.10.0 on the laptop: the band says Remote Control on in a project thread
+2. The person checks 0.10.0 on the laptop: the band's layout, Remote Control ON in a project
+   thread, and that its link opens the session
 3. Follow anthropics/claude-code#118676; once fixed, the "send any message" fallback can go
 
 ## Not done or not verified

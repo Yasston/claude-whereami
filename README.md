@@ -2,14 +2,16 @@
 
 A Claude Code plugin that shows, at a glance, where the current session runs:
 
-- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with whether Remote Control is on, and `/go-cloud` to move
-  it to the cloud
-- **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with `/go-local` to move it to your machine
+- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine,
+  with Remote Control ON or OFF and `/go-cloud` to move it to the cloud
+- **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with
+  `/go-local` to move it to your machine
 
-The same text goes in the status line, and `/whereami` prints it, with the session's link
-(`https://claude.ai/code/session_…`) when it has one: a cloud session, or one on your machine
-while Remote Control is on. The link opens the session's own view, in place in the desktop app,
-which is the only way into a project thread's session there.
+The place takes two rows at the band's left. Beside it, under Remote Control and the hint, the
+band shows the session's link (`https://claude.ai/code/session_…`) when it has one: a cloud
+session, or one on your machine while Remote Control is on. The link opens the session's own view,
+in place in the desktop app, which is the only way into a project thread's session there. The
+status line shows the place and Remote Control, and `/whereami` prints all of it.
 
 ## Cloud threads in a project
 
