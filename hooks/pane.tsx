@@ -55,7 +55,7 @@ const folding = ({ Box, Button, Text }: Ui, title: string, summary: string, rows
   )
 }
 
-const STORAGE: readonly [Exclude<keyof Storage, 'repo'>, string][] = [
+const STORAGE: readonly [Exclude<keyof Storage, 'repo' | 'projectFiles'>, string][] = [
   ['conversations', 'Conversations'], ['checkpoints', 'Checkpoints'], ['uploads', 'Uploads'], ['temporary', 'Temporary files'],
 ]
 
@@ -67,7 +67,7 @@ const level = ({ Box }: Ui, percent: number) => (
 )
 
 /** The pane's facts, section by section; a section with nothing to show is left out. */
-export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: KeepWarm): RenderNode[] => {
+export const factSections = (ui: Ui, f: Facts, isCloud: boolean, now: number, fold: Fold, warm: KeepWarm): RenderNode[] => {
   const { Box, Button, Link, Text } = ui
   const line = (text: string) => <Text size="footnote" wrap="truncate">{text}</Text>
   const sections: (RenderNode | null)[] = []
@@ -148,7 +148,13 @@ export const factSections = (ui: Ui, f: Facts, now: number, fold: Fold, warm: Ke
       ...STORAGE.filter(([key]) => s[key] > 0).map(([key, name]) => line(`${name} ${size(s[key])}`)),
     ]
     const total = (s.repo ?? 0) + STORAGE.reduce((sum, [key]) => sum + s[key], 0)
-    sections.push(folding(ui, 'Storage footprint', size(total), rows, fold))
+    // What this session keeps is all where it runs; the other place holds none of it.
+    const [here, there] = isCloud ? ['On this container', 'On your laptop'] : ['On this laptop', 'On a cloud container']
+    sections.push(folding(ui, here, size(total), rows, fold))
+    sections.push(section(ui, there, [line(`${size(0)} · none of this session`)]))
+    if (s.projectFiles !== null) {
+      sections.push(section(ui, 'Project files (shared)', [line(`${size(s.projectFiles)} · every thread of the project`)]))
+    }
   }
   return sections.filter((s): s is RenderNode => s !== null)
 }

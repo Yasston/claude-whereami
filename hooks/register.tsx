@@ -258,7 +258,7 @@ const switchKeepWarm = async ($: EngineInterface, isOn: boolean): Promise<void> 
 }
 
 // The pane's facts, read only while the desktop app draws: the quick ones every
-// half minute and after each turn, the pull request and the storage footprint
+// half minute and after each turn, the pull request and the storage
 // every two minutes, and what only a turn's end tells (classic.Stop).
 const QUICK_MS = 30_000
 const SLOW_MS = 120_000
@@ -473,7 +473,7 @@ export const register: Register = (on, options) => {
             <Text color={ACCENT} underline>Open this session</Text>
           </Link>
         )}
-        {factSections(ui, facts, await $.clock.now(), { open, toggle }, {
+        {factSections(ui, facts, p.isCloud, await $.clock.now(), { open, toggle }, {
           state: await read($, keepWarm),
           turn: isOn => switchKeepWarm($, isOn),
         })}
