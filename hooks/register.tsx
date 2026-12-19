@@ -73,8 +73,8 @@ const GO_CLOUD_STEPS = [
 
 // Starts Claude's turn now, as the person's own: they typed the command (the
 // documented `consent`). Claude Code 2.1.353 refuses a prompt sent while a
-// command runs, its docs notwithstanding; then the steps wait as notes for the
-// person's next message, and the output says so.
+// command runs, its docs notwithstanding (anthropics/claude-code#118676); then
+// the steps wait as notes for the person's next message, and the output says so.
 const startClaude = async (
   $: EngineInterface,
   command: string,

@@ -53,8 +53,10 @@ WhereAmI there too, see [In cloud sessions](#in-cloud-sessions).
 ## Getting Claude going
 
 `/go-local` and `/go-cloud` ask Claude to start at once, as if you had asked. Claude Code 2.1.353
-refuses that while a command runs, though its documentation allows it, so the steps wait for your
-next message instead, and the command says so: send Claude any message, such as `go`.
+refuses that while a command runs, though its documentation allows it
+([anthropics/claude-code#118676](https://github.com/anthropics/claude-code/issues/118676)), so the
+steps wait for your next message instead, and the command says so: send Claude any message, such as
+`go`.
 
 ## Install
 
