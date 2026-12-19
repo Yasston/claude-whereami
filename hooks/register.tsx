@@ -450,8 +450,8 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pane: the place on its color, the band's hint, the session's link in
-  // the same color, then the facts.
+  // The pane: the band, narrow (the place, then its hint, white on the place's
+  // color), the session's link in the same color, then the facts.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const p = await getPlace($)
     const ui = $.ui.resolve(e)
@@ -460,8 +460,10 @@ export const register: Register = (on, options) => {
     const link = sessionLink(p.sessionId ?? bridgeId)
     return (
       <Box flexDirection="column" gap="sm">
-        <Box backgroundColor={color} paddingX={1}>{placeRows(ui, p)}</Box>
-        <Text size="footnote">{placeHint(p, bridgeId !== null)}</Text>
+        <Box backgroundColor={color} paddingX={1} flexDirection="column" gap="sm">
+          {placeRows(ui, p)}
+          <Text color="#ffffff">{placeHint(p, bridgeId !== null)}</Text>
+        </Box>
         {link === null ? null : (
           <Link href={link}>
             <Text color={color} underline>Open this session</Text>

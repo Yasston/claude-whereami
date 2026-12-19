@@ -16,8 +16,8 @@ status line shows the place and Remote Control, and `/whereami` prints all of it
 ## The pane and the strip, in the desktop app
 
 Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
-place on its color, the band's hint (the command that moves the session) and the session's
-link in the same color. Under the reply box, a thin, half-transparent
+place and the band's hint (the command that moves the session), white on the place's color as
+on the band, then the session's link in the same color. Under the reply box, a thin, half-transparent
 strip takes the same color: amber in the cloud, green on your machine. The pane asks for 24
 columns, the narrowest Claude Code docks a pane, and the **Pane width** setting (in the plugin's
 settings) asks for more. The desktop app keeps a width you dragged the pane to, and goes no
