@@ -2,50 +2,35 @@
 
 ## Where it stands
 
-`main` holds 0.6.0: #1 to #4 are merged (the validator's warnings cleared and `check.sh` added;
-the Where am I pane removed; `/go-cloud`, with `/go-local` and `/go-cloud` trying to start Claude
-at once; these notes). `./check.sh` passes on Claude Code 2.1.353 (14 tests).
+`main` holds 0.10.0. The band shows the place in two rows, Remote Control ON or OFF (read from
+`bridgeSessionId` in `~/.claude/sessions/<pid>.json`, #13), the hint and the session's link
+(#10). `/whereami`, `/go-local` and `/go-cloud` work as commands and, in a project thread, as
+messages that Claude answers through the mod's `command` tool (#9). A cloud thread's title
+starts with ☁.
 
-The desktop app and the CLI both run 0.6.0. The app uses the copy synced from the claude.ai
-account, which takes up `main` by itself; the CLI's own install was updated with
-`claude plugin marketplace update whereami`, then `claude plugin update whereami@whereami`.
+A project's thread pane draws the band for a laptop thread (Remote Control), never for a cloud
+one: that panel asks a mod for its pane and its backdrop alone (see `.claude/CLAUDE.md`).
 
-#8 (0.7.0, merged) adds Remote Control on or off to the band, the status line and `/whereami`
-in local sessions. `./check.sh` passes in a cloud session (16 tests). A project's thread pane
-draws the band for a Remote Control thread, never for a cloud one (see `.claude/CLAUDE.md`).
-
-#9 (0.8.0, merged): a /command sent to a project thread as a message (always, in a cloud
-thread) never runs; Claude now answers it through the mod's `command` tool (Q-09). Why the
-laptop thread once sent `/go-local` as a message, while `/go-cloud` ran, is not known. Continue
-in cloud refuses a session driven over Remote Control: `/go-cloud` then takes the paste-a-line
-road. `./check.sh` passes (19 tests). Not yet tried in a real thread
-
-#13 (0.10.0, merged): Remote Control on or off comes from `bridgeSessionId` too; #8's guess
-(`remoteControlAtStartup`, `/remote-control`'s words) said off in every project thread. The band
-now puts the place in two rows, then Remote Control ON/OFF, a shorter hint and the link (footnote
-size) beside it, as the person laid out. Seen working in a laptop thread: two rows, Remote
-Control ON, the link.
-
-#10 (0.9.0, merged): `/whereami` gives the session's link, `https://claude.ai/code/session_<id>`,
-the only way into a project thread's session in the desktop app. Cloud: from
-`CLAUDE_CODE_REMOTE_SESSION_ID`. Laptop: no env var; `bridgeSessionId` in Claude Code's own,
-undocumented `~/.claude/sessions/<pid>.json`, there while Remote Control is on (seen on the
-laptop; the desktop app turns Remote Control on for every session). `./check.sh`: 22 tests.
-Seen working in a laptop thread: `/whereami` gave this thread's own link
+`whereami/side-pane-strip` (0.11.0, draft PR): a small docked pane (place, link, Go local or Go
+cloud button) and a half-transparent strip under the reply box, both in the place's color
+(Q-10). A throwaway mod drew both in a cloud thread and in a laptop thread; WhereAmI's own copy
+is tested by `./check.sh` (29 tests), not yet seen in the app.
 
 ## Next
 
-1. The person tries 0.9.0 in the desktop app, and a command in a cloud thread: the band and its `/go-cloud` hint, no pane,
-   `/go-cloud` through Continue in cloud, and whether Claude starts by itself
-2. Follow these issues of anthropics/claude-code closely:
+1. The person merges the pane PR and looks at it in a cloud and a laptop thread
+2. The pane's facts (Q-11): git state, disk footprint, context and model, usage limits, cost and
+   duration, the PR and its checks, agents, background tasks and reminders, the cloud container.
+   Check first which of them Claude Code lets a mod read
+3. Follow these issues of anthropics/claude-code closely:
    - #118676: once fixed, the "send any message" fallback can go
    - #115613 and #106320: once fixed, the band shows in cloud project threads too
 
 ## Not done or not verified
 
-- Remote Control on or off (0.10.0) reads `bridgeSessionId`, polled every 15 s: that the record
-  drops the id when Remote Control goes off is assumed, not seen
+- Remote Control off: that the record drops `bridgeSessionId` then is assumed, not seen
 - `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since 0.6.0: not run yet
+- The strip is the whole backdrop: another plugin's theme replaces it
 - No formatter or linter in `check.sh`: adding one is a new dependency, to ask first
 - No plugin icon: only Anthropic's plugin directory asks for one
 

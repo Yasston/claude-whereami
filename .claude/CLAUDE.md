@@ -1,14 +1,16 @@
 # WhereAmI: notes for Claude
 
 A Claude Code mod (a plugin of function hooks) that shows where a session runs: a green LOCAL or
-amber CLOUD band above the prompt, the same text in the status line, `/whereami`, `/go-local`
+amber CLOUD band above the prompt, the same text in the status line, a docked pane and a strip
+under the reply box in the desktop app, `/whereami`, `/go-local`
 (cloud → laptop), `/go-cloud` (laptop → cloud), and ☁ in front of a cloud project thread's title.
 People install it from this repository's marketplace (`Yasston/claude-whereami`). See README.md.
 
 ## The code
 
 - `hooks/place.ts`: pure helpers (the label, the repository from a remote, the `/go-local` line)
-- `hooks/register.tsx`: the hooks: commands, band, status line, thread titles
+- `hooks/strip.ts`: the place's color and the strip's drawing (the session's backdrop)
+- `hooks/register.tsx`: the hooks: commands, band, pane, strip, status line, thread titles
 - `tests/whereami.test.tsx`: run by `claude plugin test`
 - Cloud or not comes from `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_SESSION_ID`: the
   engine has no API for it
