@@ -10,7 +10,7 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
 
 - `hooks/place.ts`: pure helpers (the label, the repository from a remote, the `/go-local` line)
 - `hooks/strip.ts`: the place's color and the strip's drawing (the session's backdrop)
-- `hooks/facts.ts`: pure readings of git, du, df and Claude Code's figures, as the pane's words
+- `hooks/facts.ts`: pure readings of git, du and Claude Code's figures, as the pane's words
 - `hooks/gather.ts`: reads the pane's facts through `$` (process, session, agents, MCP, state)
 - `hooks/pane.tsx`: the place's rows (band and pane) and the pane's fact sections
 - `hooks/register.tsx`: the hooks: commands, band, pane, strip, status line, thread titles

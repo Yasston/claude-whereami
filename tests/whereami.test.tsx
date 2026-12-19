@@ -298,7 +298,9 @@ test('on the laptop the pane says LOCAL with the band\'s hint, and no link off R
 })
 
 // Stands for git, gh and du on a branch with a pull request.
-const GIT = '# branch.oid abc\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -0\n1 .M N... 100644 100644 100644 a b app.ts\n? new.txt\n'
+const GIT = '# branch.oid abc\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -0\n# stash 1\n' +
+  '1 M. N... 100644 100644 100644 a b lib.ts\n1 .M N... 100644 100644 100644 a b app.ts\n? new.txt\n'
+const LOG = `abc1234\t${Date.parse('2026-12-19T07:00:00Z') / 1000}\tFix the export button\n`
 const PR = '[16,"open",null,"https://github.com/acme/app/pull/16","abc123"]'
 const agent = (id: string, description: string, status: 'running' | 'completed'): AgentInfo => ({
   id, description, status, type: 'Explore', kind: 'local_agent', taskStatus: status, label: '', startTime: 0,
@@ -315,7 +317,7 @@ const DU: Record<string, string> = {
 
 const commandOutput = (argv: readonly string[]): string => {
   const [command, , target = ''] = argv
-  if (command === 'git') return GIT
+  if (command === 'git') return argv[1] === 'log' ? LOG : GIT
   if (command === 'du') return DU[target] ?? ''
   if (command === 'gh' && target === 'repos/acme/app/pulls?head=acme%3Afeature%2Fx&state=all&per_page=1') return PR
   if (command === 'gh' && target.startsWith('repos/acme/app/commits/abc123/')) return '["success","failure","pending"]'
@@ -404,14 +406,16 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   // The plugins and the storage fold, closed at first, their totals on the button.
-  for (const text of ['▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ Storage footprint', ' · 14 MB']) {
-    expect(await ui.find({ type: 'Text', text })).toBeDefined()
-  }
-  expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
-  await ui.press({ key: 'fold:Plugins' })
-  await ui.press({ key: 'fold:Storage footprint' })
   for (const text of [
-    'feature/x', '2 changed files · 2 commits not pushed',
+    '▸ Git', ' · feature/x · 3 changed · 2 to push',
+    '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ Storage footprint', ' · 14 MB',
+  ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Branch feature/x' })).toBeUndefined()
+  for (const key of ['fold:Git', 'fold:Plugins', 'fold:Storage footprint']) await ui.press({ key })
+  for (const text of [
+    'acme/app', 'Branch feature/x', 'Upstream origin/feature/x', '2 to push',
+    '1 staged · 1 modified · 1 untracked', '1 stash', 'Last commit abc1234 · 3 h 2 min ago', 'Fix the export button',
     '21% of 1M', 'Opus 5.5 · effort high',
     '5-hour 10% · resets in 3 h 58 min', 'Weekly 92% · resets in 1 d 13 h',
     '$15.57 · 1 h 12 min', 'Cache warm · lapses in 40 min',
@@ -429,7 +433,9 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   expect(await ui.find({ type: 'Text', text: 'Keep warm: add cache-tax to your claude.ai account' })).toBeDefined()
   const pr = await ui.find({ type: 'Text', text: '#16 open · 1 passed, 1 failing, 1 running' })
   expect(pr?.props.color).toBe('#3b82f6')
-  expect((await ui.findAll({ type: 'Link' })).map(link => link.props.href)).toContain('https://github.com/acme/app/pull/16')
+  const hrefs = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
+  expect(hrefs).toContain('https://github.com/acme/app/pull/16')
+  expect(hrefs).toContain('https://github.com/acme/app')
   await ui.unmount()
 })
 

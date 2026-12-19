@@ -1,32 +1,89 @@
-// The pane's facts, as words: pure readings of what git, du, df and Claude
+// The pane's facts, as words: pure readings of what git, du and Claude
 // Code answer, so tests read them without a session.
 
-/** The working copy: its branch, how many files changed, and what is not pushed. */
+/** A commit: its short id, when it was made (ms) and its subject. */
+export type Commit = { oid: string; at: number; subject: string }
+
+/** The working copy: its branch and upstream, its changes by kind, its stashes and last commit. */
 export type Git = {
   branch: string | null
+  /** The checked-out commit's short id; null before the first commit. */
+  oid: string | null
+  upstream: string | null
   changed: number
-  /** Commits the upstream lacks; null when the branch has no upstream. */
+  staged: number
+  modified: number
+  untracked: number
+  conflicts: number
+  /** Commits the upstream lacks, and commits the branch lacks; null without an upstream. */
   ahead: number | null
+  behind: number | null
+  stashes: number
+  last: Commit | null
 }
 
-/** Reads `git status --porcelain=v2 --branch`. */
-export const parseGit = (porcelain: string): Git => {
+const header = (lines: readonly string[], key: string): string | null =>
+  lines.find(line => line.startsWith(`# ${key} `))?.slice(key.length + 3) ?? null
+
+/** Reads `git status --porcelain=v2 --branch --show-stash` and `git log -1 --format=%h%x09%ct%x09%s`. */
+export const parseGit = (porcelain: string, log = ''): Git => {
   const lines = porcelain.split('\n').filter(line => line !== '')
-  const head = lines.find(line => line.startsWith('# branch.head '))?.slice(14) ?? null
-  const ab = lines.find(line => line.startsWith('# branch.ab '))
+  const entries = lines.filter(line => !line.startsWith('#'))
+  // An ordinary (1) or renamed (2) entry's XY: the staged change, then the unstaged one; '.' for none.
+  const tracked = entries.filter(line => /^[12] /.test(line)).map(line => line.slice(2, 4))
+  const head = header(lines, 'branch.head')
+  const oid = header(lines, 'branch.oid')
+  const ab = /^\+(\d+) -(\d+)$/.exec(header(lines, 'branch.ab') ?? '')
+  const [short = '', at = '', ...subject] = log.trim().split('\t')
   return {
     branch: head === '(detached)' ? null : head,
-    changed: lines.filter(line => !line.startsWith('#')).length,
-    ahead: ab === undefined ? null : Number(/\+(\d+)/.exec(ab)?.[1] ?? 0),
+    oid: oid === null || oid === '(initial)' ? null : oid.slice(0, 7),
+    upstream: header(lines, 'branch.upstream'),
+    changed: entries.length,
+    staged: tracked.filter(xy => !xy.startsWith('.')).length,
+    modified: tracked.filter(xy => !xy.endsWith('.')).length,
+    untracked: entries.filter(line => line.startsWith('? ')).length,
+    conflicts: entries.filter(line => line.startsWith('u ')).length,
+    ahead: ab === null ? null : Number(ab[1]),
+    behind: ab === null ? null : Number(ab[2]),
+    stashes: Number(header(lines, 'stash') ?? 0),
+    last: short === '' || !/^\d+$/.test(at) ? null : { oid: short, at: Number(at) * 1000, subject: subject.join('\t') },
   }
 }
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`
+const counts = (parts: readonly (readonly [number, string])[]): string[] =>
+  parts.filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}`)
 
-export const gitLine = (g: Git): string => {
-  const changes = g.changed === 0 ? 'no changes' : plural(g.changed, 'changed file')
-  const pushed = g.ahead === null ? 'not pushed' : g.ahead === 0 ? 'all pushed' : `${plural(g.ahead, 'commit')} not pushed`
-  return `${changes} · ${pushed}`
+/** What is left to push or pull; null for a detached head, which has nothing to push. */
+const sync = (g: Git): string | null => {
+  if (g.branch === null) return null
+  if (g.ahead === null) return 'not pushed'
+  const moves = counts([[g.ahead, 'to push'], [g.behind ?? 0, 'to pull']])
+  return moves.length === 0 ? 'pushed' : moves.join(' · ')
+}
+
+/** The Git section's header: "feature/x · 3 changed · 2 to push". */
+export const gitSummary = (g: Git): string => [
+  g.branch ?? `detached at ${g.oid ?? 'no commit'}`,
+  g.conflicts > 0 ? plural(g.conflicts, 'conflict') : g.changed > 0 ? `${g.changed} changed` : 'clean',
+  sync(g),
+].filter(part => part !== null).join(' · ')
+
+/** The Git section's rows: branch, upstream, push and pull, changes by kind, stashes, last commit. */
+export const gitRows = (g: Git, now: number): string[] => {
+  const changes = [...(g.conflicts > 0 ? [plural(g.conflicts, 'conflict')] : []),
+    ...counts([[g.staged, 'staged'], [g.modified, 'modified'], [g.untracked, 'untracked']])]
+  const age = g.last === null ? '' : now - g.last.at < 60_000 ? 'just now' : `${span(now - g.last.at)} ago`
+  return [
+    g.branch === null ? `Detached at ${g.oid ?? 'no commit'}` : `Branch ${g.branch}`,
+    g.branch === null ? '' : g.upstream === null ? 'No upstream: not pushed' : `Upstream ${g.upstream}`,
+    g.ahead === null ? '' : sync(g) === 'pushed' ? 'Nothing to push or pull' : (sync(g) ?? ''),
+    changes.length === 0 ? 'No uncommitted changes' : changes.join(' · '),
+    g.stashes > 0 ? plural(g.stashes, 'stash', 'stashes') : '',
+    g.last === null ? '' : `Last commit ${g.last.oid} · ${age}`,
+    g.last?.subject ?? '',
+  ].filter(row => row !== '')
 }
 
 /** A size given in KiB (du -k, df -k), in the unit that reads best. */

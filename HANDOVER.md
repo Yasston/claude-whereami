@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-`main` holds 0.14.1. The band shows the place in two rows, Remote Control ON or OFF (read from
+`main` holds 0.15.0. The band shows the place in two rows, Remote Control ON or OFF (read from
 `bridgeSessionId` in `~/.claude/sessions/<pid>.json`, #13), the hint and the session's link
 (#10). `/whereami`, `/go-local` and `/go-cloud` work as commands and, in a project thread, as
 messages that Claude answers through the mod's `command` tool (#9). A cloud thread's title
@@ -13,18 +13,16 @@ one: that panel asks a mod for its pane and its backdrop alone (see `.claude/CLA
 
 Merged 2026-12-19: a small docked pane and a half-transparent strip under the reply box, in
 the place's color (#16, Q-10); the pane's facts, with folding Plugins and Storage footprint
-sections (#17, Q-11 to Q-13, Q-15); the prompt cache, and a button that switches cache-tax's
+sections (#17, Q-11 to Q-13, Q-15; Git folds too, Q-17); the prompt cache, and a button that switches cache-tax's
 keep-warm through `$.command.run` (#18, Q-14). A renamed dev copy ran in a cloud thread;
 WhereAmI's own pane is not yet seen in the app, nor the button with cache-tax really loaded.
 
 ## Next
 
 1. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
-   Control facts not yet seen there), and adds `cache-tax@whereami` (his fork, Q-16) to his
-   claude.ai account. The fork's release check (`.github/workflows/upstream-releases.yml`, on its
-   branch `fork/upstream-releases`) waits on the Claude GitHub app reaching the fork; there he
-   enables Actions, disables the inherited "Deploy landing page" workflow, and lets Actions
-   create pull requests
+   Control facts not yet seen there). `cache-tax@whereami` (his fork, Q-16) is on his claude.ai
+   account; the fork's daily release check (`.github/workflows/upstream-releases.yml`, 05:23
+   UTC) is on its `main`, with the inherited "Deploy landing page" workflow disabled
 2. Try the keep-warm button and the cache-tax section with cache-tax really loaded: the pane
    reads `$.cacheTax.status()` without listing cache-tax as a dependency (a dependency that is
    off or absent disables its dependent), so only tests have seen it

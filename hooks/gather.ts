@@ -32,6 +32,8 @@ export type Storage = {
 export type Scheduled = { name: string; at: number }
 
 export type Facts = TurnEnd & {
+  /** The repository on GitHub, owner/name, from the remote. */
+  repo: string | null
   git: Git | null
   pr: Pr | null
   usage: SessionUsage | null
@@ -46,7 +48,7 @@ export type Facts = TurnEnd & {
 }
 
 export const NO_FACTS: Facts = {
-  git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], containerUpMs: null,
+  repo: null, git: null, pr: null, usage: null, model: null, agents: [], storage: null, scheduled: [], plugins: [], containerUpMs: null,
   cacheTax: null, effort: null, tasks: [], reminders: [],
 }
 
@@ -76,11 +78,12 @@ export async function readQuick(
   root: string | null,
   isCloud: boolean,
 ): Promise<Pick<Facts, 'git' | 'usage' | 'model' | 'agents' | 'containerUpMs' | 'cacheTax'>> {
-  const git = root === null ? null : await run($, ['git', 'status', '--porcelain=v2', '--branch'], root)
+  const git = root === null ? null : await run($, ['git', 'status', '--porcelain=v2', '--branch', '--show-stash'], root)
+  const log = root === null || git === null ? null : await run($, ['git', 'log', '-1', '--format=%h%x09%ct%x09%s'], root)
   const uptime = isCloud ? await settle(() => $.fs.read('/proc/uptime'), '') : ''
   const upSeconds = Number(uptime.split(' ')[0])
   return {
-    git: git === null ? null : parseGit(git),
+    git: git === null ? null : parseGit(git, log ?? ''),
     usage: await settle(() => $.session.usage(), null),
     model: await settle(() => $.session.model(), null),
     agents: (await settle(() => $.agent.list(), [])).filter(agent => RUNNING.has(agent.status)),

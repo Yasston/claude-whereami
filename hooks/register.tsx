@@ -276,7 +276,7 @@ const refreshFacts = async ($: EngineInterface, isSlow: boolean): Promise<void> 
     const slow = isSlow
       ? await readSlow($, root, slug, quick.git?.branch ?? null, sessionName(p.sessionId), skillsUsed)
       : {}
-    facts = { ...facts, ...quick, ...slow }
+    facts = { ...facts, ...quick, ...slow, repo: slug }
     $.ui.invalidate('ui.render')
   } catch (error) {
     $.ui.log(`facts not read: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })

@@ -1,13 +1,41 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cacheLine, cacheTaxRows, cacheTaxSummary, gitLine, limitLine, modelName, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
+import { cacheLine, cacheTaxRows, cacheTaxSummary, gitRows, gitSummary, limitLine, modelName, parseGit, pluginUses, size, span, tokens } from '../hooks/facts'
 import type { CacheTaxStatus } from '../hooks/facts'
 
 test('git: a new branch is not pushed, a detached head has no branch', () => {
-  expect(gitLine(parseGit('# branch.oid abc\n# branch.head new\n'))).toBe('no changes · not pushed')
-  expect(gitLine(parseGit('# branch.head main\n# branch.ab +0 -3\n'))).toBe('no changes · all pushed')
-  expect(gitLine(parseGit('# branch.head main\n# branch.ab +1 -0\n? a\n'))).toBe('1 changed file · 1 commit not pushed')
-  expect(parseGit('# branch.head (detached)\n').branch).toBeNull()
+  const now = Date.parse('2026-12-19T10:00:00Z')
+  const fresh = parseGit('# branch.oid (initial)\n# branch.head new\n')
+  expect(gitSummary(fresh)).toBe('new · clean · not pushed')
+  expect(gitRows(fresh, now)).toEqual(['Branch new', 'No upstream: not pushed', 'No uncommitted changes'])
+  const main = parseGit('# branch.oid 0123456789abcdef\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n')
+  expect(gitSummary(main)).toBe('main · clean · pushed')
+  expect(gitRows(main, now)).toEqual(['Branch main', 'Upstream origin/main', 'Nothing to push or pull', 'No uncommitted changes'])
+  const detached = parseGit('# branch.oid 0123456789abcdef\n# branch.head (detached)\n')
+  expect(detached.branch).toBeNull()
+  expect(gitSummary(detached)).toBe('detached at 0123456 · clean')
+  expect(gitRows(detached, now)[0]).toBe('Detached at 0123456')
+})
+
+test('git: changes by kind, push and pull, stashes and the last commit', () => {
+  const now = Date.parse('2026-12-19T10:00:00Z')
+  const status = [
+    '# branch.oid 0123456789abcdef', '# branch.head feature/x', '# branch.upstream origin/feature/x',
+    '# branch.ab +2 -1', '# stash 3',
+    '1 M. N... 100644 100644 100644 a b staged.ts', '1 MM N... 100644 100644 100644 a b both.ts',
+    '2 R. N... 100644 100644 100644 a b R100 new.ts\told.ts', '1 .M N... 100644 100644 100644 a b edited.ts',
+    'u UU N... 100644 100644 100644 100644 a b c clash.ts', '? loose.txt', '',
+  ].join('\n')
+  const at = Math.floor(Date.parse('2026-12-19T07:00:00Z') / 1000)
+  const g = parseGit(status, `abc1234\t${at}\tFix the export button\twith a tab\n`)
+  expect(gitSummary(g)).toBe('feature/x · 1 conflict · 2 to push · 1 to pull')
+  expect(gitRows(g, now)).toEqual([
+    'Branch feature/x', 'Upstream origin/feature/x', '2 to push · 1 to pull',
+    '1 conflict · 3 staged · 2 modified · 1 untracked', '3 stashes',
+    'Last commit abc1234 · 3 h ago', 'Fix the export button\twith a tab',
+  ])
+  expect(gitSummary(parseGit('# branch.head main\n# branch.ab +0 -0\n? a\n'))).toBe('main · 1 changed · pushed')
+  expect(gitRows(parseGit('# branch.head main\n', `abc1234\t${Math.floor(now / 1000) - 20}\tNow\n`), now)).toContain('Last commit abc1234 · just now')
 })
 
 test('model ids read as names, and other ids stay as they are', () => {
