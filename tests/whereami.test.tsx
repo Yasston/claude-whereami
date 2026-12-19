@@ -313,6 +313,8 @@ const DU: Record<string, string> = {
   '/c/projects/-w-app': '10328\t/c/projects/-w-app\n',
   '/c/file-history/s': '512\t/c/file-history/s\n',
   '/c/uploads/s': '2048\t/c/uploads/s\n',
+  '/mnt/project-files': '',
+  '/mnt/project-files/': '17408\t/mnt/project-files/\n',
 }
 
 const commandOutput = (argv: readonly string[]): string => {
@@ -408,11 +410,12 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   // The plugins and the storage fold, closed at first, their totals on the button.
   for (const text of [
     '▸ Git', ' · feature/x · 3 changed · 2 to push',
-    '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ Storage footprint', ' · 14 MB',
+    '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ On this container', ' · 14 MB',
+    'On your laptop', '0 KB · none of this session', 'Project files (shared)', '17 MB · every thread of the project',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'Branch feature/x' })).toBeUndefined()
-  for (const key of ['fold:Git', 'fold:Plugins', 'fold:Storage footprint']) await ui.press({ key })
+  for (const key of ['fold:Git', 'fold:Plugins', 'fold:On this container']) await ui.press({ key })
   for (const text of [
     'acme/app', 'Branch feature/x', 'Upstream origin/feature/x', '2 to push',
     '1 staged · 1 modified · 1 untracked', '1 stash', 'Last commit abc1234 · 3 h 2 min ago', 'Fix the export button',
@@ -447,7 +450,7 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   await startWith($, on, ['desktop'])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Storage footprint/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^On |Project files/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^Container up/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'None' })).toBeDefined()
   await ui.unmount()

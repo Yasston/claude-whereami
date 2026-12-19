@@ -103,3 +103,9 @@ None.
 - **Q-18 (2026-12-19) `/go-local` and `/go-cloud` are tested next.** "update all the project's
   documentation, memory and relevant files, along with handover, that go-local and go-cloud
   features are still untested both here and in claude cli. The should be tested next"
+- **Q-19 (2026-12-19) Storage per place, and the shared project files.** "try and differenciate
+  between what's local and what's on the container, with a dedicated section each (even if
+  there is 0MB). And possibly what you suggested (a shared project files section)." For a whole
+  project's footprint across threads, he chose "Lasting storage only" over each thread reporting
+  its size to the shared folder: the shared folder, this container, and the laptop (seen from a
+  laptop thread). Other threads' running containers are not counted

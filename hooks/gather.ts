@@ -26,6 +26,8 @@ export type Storage = {
   checkpoints: number
   uploads: number
   temporary: number
+  /** The project's shared folder, which every thread of a project mounts; null where there is none. */
+  projectFiles: number | null
 }
 
 /** A wake scheduled for this cloud session on claude.ai (send_later, a scheduled task). */
@@ -147,10 +149,14 @@ async function sizeOf($: EngineInterface, paths: readonly string[]): Promise<num
   return there.length === 0 ? 0 : parseDu((await run($, ['du', '-sk', ...there])) ?? '')
 }
 
+// It can be a symlink: du measures what it points to only through a trailing slash.
+const PROJECT_FILES = '/mnt/project-files'
+
 /**
  * The project's storage. Claude keeps its conversations in `<config>/projects/<project>/`,
  * one `<session>.jsonl` each; its checkpoints and uploads under `<config>/file-history/<session>`
  * and `<config>/uploads/<session>`; its temporary folders in `/tmp/claude-<user>/<project>`.
+ * A project thread also mounts the project's shared folder, kept by claude.ai, at PROJECT_FILES.
  */
 async function readStorage($: EngineInterface, root: string | null, transcript: string): Promise<Storage | null> {
   const parent = (path: string): string => path.slice(0, path.lastIndexOf('/'))
@@ -169,6 +175,9 @@ async function readStorage($: EngineInterface, root: string | null, transcript: 
     temporary: project === '' ? 0 : await sizeOf($, tmp
       .filter(e => e.kind === 'dir' && e.name.startsWith('claude-'))
       .map(e => `/tmp/${e.name}/${project}`)),
+    projectFiles: await settle(() => $.fs.exists(PROJECT_FILES), false)
+      ? parseDu((await run($, ['du', '-sk', `${PROJECT_FILES}/`])) ?? '')
+      : null,
   }
 }
 
