@@ -21,13 +21,6 @@ export const remoteControlLabel = (isOn: boolean): string =>
 export const statusText = (p: Place, isRemoteControlOn: boolean): string =>
   p.isCloud ? label(p) : `${label(p)} · ${remoteControlLabel(isRemoteControlOn)}`
 
-/** What /remote-control's output says it left: on, off, or null when it says neither. */
-export const remoteControlFromOutput = (text: string): boolean | null => {
-  if (/\b(off|disconnect(ed|ing)?|disabled|not (available|connected))\b/i.test(text)) return false
-  if (/\b(on|connect(ed|ing)|running|enabled)\b/i.test(text)) return true
-  return null
-}
-
 /** owner/repo from a remote URL: GitHub, SSH, or the cloud's git proxy. */
 export const repoFromRemote = (remote: string | null): Repo | null => {
   if (remote === null) return null

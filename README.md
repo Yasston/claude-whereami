@@ -105,13 +105,13 @@ claude plugin install whereami
 Cloud sessions set `CLAUDE_CODE_REMOTE=true` and name themselves in `CLAUDE_CODE_REMOTE_SESSION_ID`.
 The machine name is `HOSTNAME`, or `/etc/hostname`. On your machine, the Remote Control id is
 `bridgeSessionId` in Claude Code's own record of the session, `~/.claude/sessions/<pid>.json`:
-undocumented, so a new Claude Code may move it, and `/whereami` then shows no link.
+undocumented, so a new Claude Code may move it, and WhereAmI then shows Remote Control off and no
+link.
 
-Claude Code tells a plugin nothing of Remote Control, so on your machine WhereAmI shows it on where
-your settings start it (`remoteControlAtStartup`, set in `/config`), then follows what
-`/remote-control` says it left. A session started with `--rc` or by `claude remote-control` shows
-off until `/remote-control` runs in it. A cloud session has no Remote Control: it is on claude.ai
-already.
+Claude Code tells a plugin nothing of Remote Control, so on your machine WhereAmI reads that same
+record: Remote Control is on while it holds an id. It reads it when the session starts, every 15
+seconds, after `/remote-control` and at `/whereami`. A cloud session has no Remote Control: it is on
+claude.ai already.
 
 ## Developing
 

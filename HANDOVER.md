@@ -20,26 +20,27 @@ laptop thread once sent `/go-local` as a message, while `/go-cloud` ran, is not 
 in cloud refuses a session driven over Remote Control: `/go-cloud` then takes the paste-a-line
 road. `./check.sh` passes (19 tests). Not yet tried in a real thread
 
+#13 (0.10.0, draft): Remote Control on or off comes from `bridgeSessionId` too; #8's guess
+(`remoteControlAtStartup`, `/remote-control`'s words) said off in every project thread.
+
 #10 (0.9.0, merged): `/whereami` gives the session's link, `https://claude.ai/code/session_<id>`,
 the only way into a project thread's session in the desktop app. Cloud: from
 `CLAUDE_CODE_REMOTE_SESSION_ID`. Laptop: no env var; `bridgeSessionId` in Claude Code's own,
 undocumented `~/.claude/sessions/<pid>.json`, there while Remote Control is on (seen on the
-laptop; the desktop app turns Remote Control on for every session). `./check.sh`: 22 tests
+laptop; the desktop app turns Remote Control on for every session). `./check.sh`: 22 tests.
+Seen working in a laptop thread: `/whereami` gave this thread's own link
 
 ## Next
 
 1. The person tries 0.9.0 in the desktop app, and a command in a cloud thread: the band and its `/go-cloud` hint, no pane,
    `/go-cloud` through Continue in cloud, and whether Claude starts by itself
-2. Maybe: read Remote Control on or off from that same `bridgeSessionId`, instead of #8's guess
+2. The person checks 0.10.0 on the laptop: the band says Remote Control on in a project thread
 3. Follow anthropics/claude-code#118676; once fixed, the "send any message" fallback can go
 
 ## Not done or not verified
 
-- #8 on the laptop: Claude Code gives plugins no Remote Control state, so the mod reads
-  `remoteControlAtStartup` and the words `/remote-control` prints, which were guessed from the
-  binary's strings, not seen. A launch with `--rc` or `claude remote-control` shows off
-- #10's hook has not run on the laptop: that `hookEnv()`'s `CLAUDE_PID` names the right file is
-  inferred from the process chain, not seen
+- Remote Control on or off (0.10.0) reads `bridgeSessionId`, polled every 15 s: that the record
+  drops the id when Remote Control goes off is assumed, not seen
 - `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since 0.6.0: not run yet
 - No formatter or linter in `check.sh`: adding one is a new dependency, to ask first
 - No plugin icon: only Anthropic's plugin directory asks for one

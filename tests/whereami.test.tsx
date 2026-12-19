@@ -92,35 +92,6 @@ test('in a cloud container the band says CLOUD, and offers /go-local', async ($,
 
 const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
 
-test('on the laptop, Remote Control shows on where the settings start it', async ($, on) => {
-  mock.env(on, { HOSTNAME: 'my-laptop' })
-  on('settings.read', () => ({ value: { remoteControlAtStartup: true } }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('tool.register', (_, e) => ({ value: { tool: e.name } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start(START)
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
-  await ui.unmount()
-  expect((await $.command.run({ ...RUN, command: 'whereami' })).text).toContain('Remote Control on')
-})
-
-test('on the laptop, the band follows what /remote-control leaves', async ($, on) => {
-  mock.env(on, { HOSTNAME: 'my-laptop' })
-  let said = 'Remote Control is connected.'
-  on('command.run', { command: 'remote-control' }, () => ({ text: said }))
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await $.command.run({ ...RUN, command: 'remote-control' })
-  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
-  said = 'Remote Control disconnected.'
-  await $.command.run({ ...RUN, command: 'remote-control' })
-  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
-  said = 'Something else entirely.'
-  await $.command.run({ ...RUN, command: 'remote-control' })
-  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
-  await ui.unmount()
-})
-
 test('/go-local in the cloud gives the command and has Claude push', async ($, on) => {
   mock.env(on, {
     HOSTNAME: 'runner-abc',
@@ -344,4 +315,19 @@ test('/whereami on the laptop gives no link without Remote Control, or with an o
     expect(result.text).toContain('LOCAL on my-laptop')
     expect(result.text).not.toContain('claude.ai')
   }
+})
+
+test('on the laptop, the band shows Remote Control on while the session has its id', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop', HOME: '/home/me' })
+  sessionRecords(on, [{ bridgeSessionId: 'session_01XyZ' }, { pid: 4242 }])
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('tool.register', (_, e) => ({ value: { tool: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.run', { command: 'remote-control' }, () => ({ text: 'Remote Control disconnected.' }))
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control on/ })).toBeDefined()
+  await $.command.run({ ...RUN, command: 'remote-control' })
+  expect(await ui.find({ type: 'Text', text: /Remote Control off/ })).toBeDefined()
+  await ui.unmount()
 })

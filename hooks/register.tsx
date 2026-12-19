@@ -6,7 +6,6 @@ import {
   isRenameThread,
   label,
   localFolder,
-  remoteControlFromOutput,
   remoteControlLabel,
   repoFromRemote,
   sessionLink,
@@ -39,35 +38,39 @@ const getPlace = async ($: EngineInterface): Promise<Place> => {
   return place
 }
 
-// Remote Control, in a session on your machine: on from the start where your
-// settings say so (remoteControlAtStartup, which only your own settings can
-// turn on), then as /remote-control leaves it.
-// shortcut: the engine tells a plugin nothing of Remote Control, so a launch
-// with --rc or `claude remote-control` goes unseen; read it from the engine once it can.
-let isRemoteControlOn = false
-
-const showRemoteControl = async ($: EngineInterface, isOn: boolean): Promise<void> => {
-  isRemoteControlOn = isOn
-  $.ui.status(statusText(await getPlace($), isOn))
-  $.ui.invalidate('ui.render')
-}
-
-// A session on this machine has a claude.ai id only while Remote Control is on,
-// so it is read at each ask. shortcut: the engine has no API for it, so this
-// reads Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
+// A session on this machine has a claude.ai id only while Remote Control is on:
+// that id is both its link and the sign that Remote Control is on.
+// shortcut: the engine tells a plugin nothing of Remote Control, so this reads
+// Claude Code's own record of the session (~/.claude/sessions/<pid>.json,
 // "bridgeSessionId"), undocumented; drop it once the engine gives the id.
-const findLink = async ($: EngineInterface, p: Place): Promise<string | null> => {
-  if (p.sessionId !== null) return sessionLink(p.sessionId)
+const findBridgeId = async ($: EngineInterface): Promise<string | null> => {
   try {
     const pid = (await $.process.hookEnv()).CLAUDE_PID
     const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await $.env.get('HOME')}/.claude`
     if (pid === undefined || !/^\d+$/.test(pid)) return null
     const record: unknown = JSON.parse(await $.fs.read(`${config}/sessions/${pid}.json`))
     const id = (record as { bridgeSessionId?: unknown } | null)?.bridgeSessionId
-    return typeof id === 'string' ? sessionLink(id) : null
+    return typeof id === 'string' ? id : null
   } catch {
     return null
   }
+}
+
+// Remote Control, in a session on your machine, as its record last said; read
+// again at start, every REFRESH_MS, after /remote-control and at /whereami.
+let isRemoteControlOn = false
+const REFRESH_MS = 15_000
+
+/** Resolves the session's Remote Control id, if any. */
+const refreshRemoteControl = async ($: EngineInterface): Promise<string | null> => {
+  const p = await getPlace($)
+  const bridgeId = p.isCloud ? null : await findBridgeId($)
+  const isOn = bridgeId !== null
+  const hasChanged = isOn !== isRemoteControlOn
+  isRemoteControlOn = isOn
+  $.ui.status(statusText(p, isOn))
+  if (hasChanged) $.ui.invalidate('ui.render')
+  return bridgeId
 }
 
 // In a project thread that runs in the cloud, the thread's title carries the
@@ -155,8 +158,9 @@ const answerCommand = async (
 ): Promise<Answer> => {
   const p = await getPlace($)
   if (command === 'whereami') {
+    const bridgeId = await refreshRemoteControl($)
     const rc = p.isCloud ? '' : `\n${remoteControlLabel(isRemoteControlOn)}`
-    const link = await findLink($, p)
+    const link = sessionLink(p.sessionId ?? bridgeId)
     return { text: `${label(p)}${rc}${link === null ? '' : `\nOpen this session: ${link}`}` }
   }
   if (command === 'go-local' && !p.isCloud) {
@@ -247,17 +251,14 @@ export const register: Register = (on, options) => {
       isReadOnly: true,
       searchHint: 'whereami go-local go-cloud command',
     })
-    const atStartup = p.isCloud ? false : await $.settings.read({ key: 'remoteControlAtStartup' })
-    await showRemoteControl($, atStartup === true)
+    await refreshRemoteControl($)
+    if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
     return next(e)
   })
 
   on('command.run', { command: 'remote-control' }, async ($, e, next) => {
     const result = await next(e)
-    if ((await getPlace($)).isCloud) return result
-    const isOn = remoteControlFromOutput(result.text ?? '')
-    if (isOn === null) $.ui.log(`/remote-control said nothing on or off: ${result.text ?? '(no text)'}`, { to: 'debug' })
-    else await showRemoteControl($, isOn)
+    await refreshRemoteControl($)
     return result
   })
 
