@@ -2,8 +2,8 @@
 
 A Claude Code plugin that shows, at a glance, where the current session runs:
 
-- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included)
-- **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container
+- **💻 LOCAL on `<machine>`** — a green band above the prompt when Claude runs on your own machine (Remote Control included), with `/go-cloud` to move it to the cloud
+- **☁ CLOUD container (`<name>`)** — an amber band when it runs in a cloud container, with `/go-local` to move it to your machine
 
 The same text goes in the status line, and `/whereami` prints it.
 
@@ -17,7 +17,8 @@ the thread is given. Threads on your machine keep their titles as they are.
 ## Moving a cloud session back to your machine
 
 Started a session in the cloud by mistake? Type **`/go-local`** in it. Claude commits and
-pushes the work in progress, and you get one line to paste in a terminal on your machine:
+pushes the work in progress (see [Getting Claude going](#getting-claude-going)), and you get one
+line to paste in a terminal on your machine:
 
 ```bash
 D="$HOME/dev/<repo>"; [ -d "$D/.git" ] || git clone https://github.com/<owner>/<repo>.git "$D"; cd "$D" && claude --teleport <session-id>
@@ -31,6 +32,29 @@ Where your checkouts live is set in the plugin's options:
 
 - **Local folder for repositories** (`workspaceRoot`, default `$HOME/dev`): a repository is looked for at `<folder>/<repository name>`
 - **Local checkouts** (`workspaces`): `owner/repo=folder` pairs, comma-separated, for repositories kept elsewhere
+
+## Moving a local session to the cloud
+
+Closing your laptop? Type **`/go-cloud`** in a session on your machine. Claude commits the work
+in progress on its branch (never on `main`), then:
+
+- **In the desktop app,** it uses the app's own **Continue in cloud**: you confirm the app's card,
+  the app pushes the branch, the cloud session starts from a summary of this conversation, and this
+  session is archived.
+- **In a terminal or an IDE,** it pushes the branch, writes a hand-over and gives you one line to
+  paste in a new terminal, `cd <repository> && claude --cloud "$(cat <hand-over file>)"`, which
+  starts a new cloud session from that hand-over. This session stays. `claude --cloud` only runs in
+  an interactive terminal, so Claude can't run it for you.
+
+The session needs a git repository with a remote. The cloud session runs in your default cloud
+environment and gets the repository's `CLAUDE.md` and settings, not your own (`~/.claude`): to have
+WhereAmI there too, see [In cloud sessions](#in-cloud-sessions).
+
+## Getting Claude going
+
+`/go-local` and `/go-cloud` ask Claude to start at once, as if you had asked. Claude Code 2.1.353
+refuses that while a command runs, though its documentation allows it, so the steps wait for your
+next message instead, and the command says so: send Claude any message, such as `go`.
 
 ## Install
 

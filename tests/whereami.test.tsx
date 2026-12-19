@@ -1,3 +1,4 @@
+import type { CommandRunResult } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 const COMPOSE = {
@@ -29,27 +30,65 @@ const BAND = {
   },
 } as const
 
-test('on the laptop the band says LOCAL with the machine name', async ($, on) => {
+type TestOn = Parameters<typeof mock.env>[0]
+type Prompt = { text: string; origin: unknown }
+
+// Stands for the engine's prompt.submit: records what the plugin asks Claude,
+// and lets it in, or drops it with the reason given.
+const recordPrompts = (on: TestOn, drop?: string) => {
+  const prompts: Prompt[] = []
+  on('prompt.submit', (_, e) => {
+    prompts.push({ text: e.text, origin: e.origin })
+    return drop === undefined ? { text: e.text } : { drop }
+  })
+  return prompts
+}
+
+// The steps reach Claude either way: as a turn started as the person's own, or,
+// where the engine refuses a prompt while a command runs (Claude Code 2.1.353
+// does), as notes for their next message, which the output asks them to send.
+const stepsSent = (result: CommandRunResult, prompts: Prompt[]): string => {
+  if (prompts.length > 0) {
+    expect(prompts[0]?.origin).toMatchObject({ kind: 'plugin', asUser: true })
+    expect(result.context).toBeUndefined()
+    return prompts[0]?.text ?? ''
+  }
+  expect(result.text).toContain('Send Claude any message (such as: go) and it starts.')
+  expect(result.context).toHaveLength(1)
+  return result.context?.[0] ?? ''
+}
+
+const CLOUD_RUN = { ...RUN, command: 'go-cloud' } as const
+
+const GITHUB_REPO = {
+  value: { root: '/home/me/shop', remote: 'https://github.com/acme/shop.git', internal: false, name: null },
+} as const
+
+test('on the laptop the band says LOCAL with the machine name, and offers /go-cloud', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     const text = await ui.find({ type: 'Text', text: /LOCAL/ })
     expect(text?.text).toContain('my-laptop')
+    expect(await ui.find({ type: 'Text', text: /\/go-cloud moves it to the cloud/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /\/go-local/ })).toBeUndefined()
     await ui.unmount()
   }
 })
 
-test('in a cloud container the band says CLOUD', async ($, on) => {
+test('in a cloud container the band says CLOUD, and offers /go-local', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     const text = await ui.find({ type: 'Text', text: /CLOUD/ })
     expect(text?.text).toContain('runner-abc')
+    expect(await ui.find({ type: 'Text', text: /\/go-local moves it to your machine/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /\/go-cloud/ })).toBeUndefined()
     await ui.unmount()
   }
 })
 
-test('/go-local in the cloud gives the command and asks Claude to push', async ($, on) => {
+test('/go-local in the cloud gives the command and has Claude push', async ($, on) => {
   mock.env(on, {
     HOSTNAME: 'runner-abc',
     CLAUDE_CODE_REMOTE: 'true',
@@ -63,11 +102,12 @@ test('/go-local in the cloud gives the command and asks Claude to push', async (
       name: null,
     },
   }))
+  const prompts = recordPrompts(on)
   const result = await $.command.run(RUN)
   expect(result.text).toContain(
     'D="$HOME/dev/shop"; [ -d "$D/.git" ] || git clone https://github.com/acme/shop.git "$D"; cd "$D" && claude --teleport session_01ABC',
   )
-  expect(result.context?.[0]).toContain('push')
+  expect(stepsSent(result, prompts)).toContain('git push -u origin <branch>')
 })
 
 test('/go-local uses a listed checkout', { options: { workspaces: 'acme/shop=$HOME/work/rg' } }, async ($, on) => {
@@ -75,6 +115,7 @@ test('/go-local uses a listed checkout', { options: { workspaces: 'acme/shop=$HO
   on('session.repo', () => ({
     value: { root: '/r', remote: 'git@github.com:acme/shop.git', internal: false, name: null },
   }))
+  recordPrompts(on)
   const result = await $.command.run(RUN)
   expect(result.text).toContain('D="$HOME/work/rg"')
   expect(result.text).toContain('claude --teleport\n')
@@ -82,24 +123,70 @@ test('/go-local uses a listed checkout', { options: { workspaces: 'acme/shop=$HO
 
 test('/go-local on the laptop has nothing to move', async ($, on) => {
   mock.env(on, { HOSTNAME: 'my-laptop' })
+  const prompts = recordPrompts(on)
   const result = await $.command.run(RUN)
   expect(result.text).toContain('already runs on my-laptop')
   expect(result.context).toBeUndefined()
+  expect(prompts).toEqual([])
 })
 
-test('no pane opens: not at the start, not with /whereami', async ($, on) => {
+test('/go-cloud on the laptop has Claude commit, then continue in the cloud', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('session.repo', () => GITHUB_REPO)
+  const prompts = recordPrompts(on)
+  const result = await $.command.run(CLOUD_RUN)
+  expect(result.text).toContain('Moving this session to the cloud (acme/shop)')
+  const steps = stepsSent(result, prompts)
+  expect(steps).toContain('never on main')
+  expect(steps).toContain('mcp__ccd_session__move_to_cloud')
+  expect(steps).toContain('claude --cloud')
+  expect(steps).toContain('never run it yourself')
+})
+
+test('/go-cloud in a cloud container has nothing to move', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  const prompts = recordPrompts(on)
+  const result = await $.command.run(CLOUD_RUN)
+  expect(result.text).toContain('already runs in a cloud container (runner-abc)')
+  expect(prompts).toEqual([])
+})
+
+test('/go-cloud outside a repository with a remote says so', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('session.repo', () => ({ value: null }))
+  const prompts = recordPrompts(on)
+  const result = await $.command.run(CLOUD_RUN)
+  expect(result.text).toContain('no git repository with a remote')
+  expect(prompts).toEqual([])
+})
+
+test('where the prompt is dropped, the steps wait for the next message', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  on('session.repo', () => GITHUB_REPO)
+  const prompts = recordPrompts(on, 'a turn is running')
+  const result = await $.command.run(CLOUD_RUN)
+  expect(stepsSent(result, [])).toContain('mcp__ccd_session__move_to_cloud')
+  expect(prompts.length).toBeLessThanOrEqual(1)
+})
+
+test('no pane opens, and the three commands are registered', async ($, on) => {
   mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
   const opened: string[] = []
   on('ui.open', (_, e) => {
     opened.push(e.id)
     return { value: { isPlaced: true } }
   })
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  const registered: string[] = []
+  on('command.register', (_, e) => {
+    registered.push(e.name)
+    return { value: { command: e.name } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const result = await $.command.run({ ...RUN, command: 'whereami' })
   expect(result.text).toContain('CLOUD container (runner-abc)')
   expect(opened).toEqual([])
+  expect(registered).toEqual(['whereami', 'go-local', 'go-cloud'])
 })
 
 test('in the cloud, a thread title gets the cloud mark, once', async ($, on) => {
