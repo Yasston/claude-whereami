@@ -7,8 +7,8 @@ import {
   label,
   localFolder,
   repoFromRemote,
-} from './place.ts'
-import type { Place } from './place.ts'
+} from './place'
+import type { Place } from './place'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
 // CLAUDE_CODE_REMOTE_SESSION_ID; a local session, Remote Control included,
@@ -149,7 +149,7 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="column">
         <Box backgroundColor={color} paddingX={1}>
-          <Text color="#ffffff" bold>
+          <Text color="#ffffff" weight="semibold">
             {p.isCloud ? '☁ CLOUD' : '💻 LOCAL'}
           </Text>
         </Box>
@@ -172,7 +172,7 @@ export const register: Register = (on, options) => {
     const color = p.isCloud ? '#b45309' : '#15803d'
     return (
       <Box backgroundColor={color} paddingX={1}>
-        <Text color="#ffffff" bold>
+        <Text color="#ffffff" weight="semibold">
           {label(p)}
         </Text>
         {p.isCloud ? <Text color="#ffffff"> · /go-local moves it to your machine</Text> : null}
