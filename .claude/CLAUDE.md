@@ -51,7 +51,10 @@ People install it from this repository's marketplace (`Yasston/claude-whereami`)
   so `/go-cloud` in a terminal gives the person a line to paste
 - **A terminal session can't move to the cloud with its conversation** (the CLI handoff is
   one-way). Only the desktop app's Continue in cloud moves one, with a summary; the model
-  reaches it as `mcp__ccd_session__move_to_cloud`, in local desktop sessions only
+  reaches it as `mcp__ccd_session__move_to_cloud`, in local desktop sessions only, and never
+  in one driven over Remote Control, such as a laptop project thread (refused by the app)
+- **`/go-local` and `/go-cloud` have never moved a session yet** (Q-18): test them next, in
+  the app and the CLI, before building on them (HANDOVER.md, Next 1)
 - **Testing:** the test kit refuses the same submit, so the tests accept either outcome
   (`stepsSent`). A headless `claude -p --plugin-dir <copy> --debug-file <log>` runs the hooks
   for real; the apt CLI is signed in, so it can run a model turn too (that uses the plan), while

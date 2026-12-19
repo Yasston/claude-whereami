@@ -101,6 +101,8 @@ command's answer, through the mod's `command` tool, replies with it, and takes i
 
 ## Moving a cloud session back to your machine
 
+> Not yet tried through to a moved session, in the desktop app or in the CLI: testing it is next.
+
 Started a session in the cloud by mistake? Type **`/go-local`** in it. Claude commits and
 pushes the work in progress (see [Getting Claude going](#getting-claude-going)), and you get one
 line to paste in a terminal on your machine:
@@ -120,12 +122,15 @@ Where your checkouts live is set in the plugin's options:
 
 ## Moving a local session to the cloud
 
+> Not yet tried through to a moved session, in the desktop app or in the CLI: testing it is next.
+
 Closing your laptop? Type **`/go-cloud`** in a session on your machine. Claude commits the work
 in progress on its branch (never on `main`), then:
 
 - **In the desktop app,** it uses the app's own **Continue in cloud**: you confirm the app's card,
   the app pushes the branch, the cloud session starts from a summary of this conversation, and this
-  session is archived.
+  session is archived. A project thread on your machine runs over Remote Control, and the app
+  moves only a session you drive in it, so there Claude takes the terminal road below.
 - **In a terminal or an IDE,** it pushes the branch, writes a hand-over and gives you one line to
   paste in a new terminal, `cd <repository> && claude --cloud "$(cat <hand-over file>)"`, which
   starts a new cloud session from that hand-over. This session stays. `claude --cloud` only runs in

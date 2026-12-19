@@ -19,21 +19,24 @@ WhereAmI's own pane is not yet seen in the app, nor the button with cache-tax re
 
 ## Next
 
-1. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
+1. **Test `/go-local` and `/go-cloud` through to a moved session (Q-18)**, in the desktop app
+   (a Code-tab session, a laptop thread, a cloud thread) and in the apt CLI: no move has run
+   yet. Seen so far: in a laptop thread `/go-cloud` printed, Continue in cloud refused (Remote
+   Control), the paste line was not run; `/go-local` there printed nothing (fixed by #9, untried)
+2. Yassine looks at the pane in a cloud and a laptop thread (the laptop: git, gh and Remote
    Control facts not yet seen there). `cache-tax@whereami` (his fork, Q-16) is on his claude.ai
    account; the fork's daily release check (`.github/workflows/upstream-releases.yml`, 05:23
    UTC) is on its `main`, with the inherited "Deploy landing page" workflow disabled
-2. Try the keep-warm button and the cache-tax section with cache-tax really loaded: the pane
+3. Try the keep-warm button and the cache-tax section with cache-tax really loaded: the pane
    reads `$.cacheTax.status()` without listing cache-tax as a dependency (a dependency that is
    off or absent disables its dependent), so only tests have seen it
-3. Follow these issues of anthropics/claude-code closely:
+4. Follow these issues of anthropics/claude-code closely:
    - #118676: once fixed, the "send any message" fallback can go
    - #115613 and #106320: once fixed, the band shows in cloud project threads too
 
 ## Not done or not verified
 
 - Remote Control off: that the record drops `bridgeSessionId` then is assumed, not seen
-- `/go-cloud` in a terminal with a real Claude turn, and `/go-local` since 0.6.0: not run yet
 - The strip is the whole backdrop: another plugin's theme replaces it
 - No formatter or linter in `check.sh`: adding one is a new dependency, to ask first
 
