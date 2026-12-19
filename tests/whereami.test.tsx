@@ -278,7 +278,8 @@ test('in the cloud the pane says CLOUD, with the band\'s hint and the session\'s
   expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://claude.ai/code/session_01AbC')
   expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#b45309')
-  expect(await ui.find({ type: 'Text', text: '/go-local to move to your machine' })).toBeDefined()
+  // The hint sits in the band, white on its color.
+  expect((await ui.find({ type: 'Text', text: '/go-local to move to your machine' }))?.props.color).toBe('#ffffff')
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
@@ -290,7 +291,7 @@ test('on the laptop the pane says LOCAL with the band\'s hint, and no link off R
   expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
   expect(await ui.find({ type: 'Link' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: 'Remote Control OFF · /go-cloud to move to cloud' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: 'Remote Control OFF · /go-cloud to move to cloud' }))?.props.color).toBe('#ffffff')
   await ui.unmount()
 })
 
