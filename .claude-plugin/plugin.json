@@ -1,6 +1,6 @@
 {
   "name": "whereami",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Shows at a glance whether this session runs on your own machine or in a cloud container, and moves a session between them with /go-local and /go-cloud",
   "author": { "name": "Yassine" },
   "userConfig": {
@@ -15,6 +15,14 @@
       "title": "Local checkouts",
       "description": "owner/repo=folder pairs, separated by commas, for repositories kept elsewhere. Example: acme/shop=$HOME/work/shop",
       "default": ""
+    },
+    "paneWidth": {
+      "type": "number",
+      "title": "Pane width",
+      "description": "How wide the Where am I pane opens, in columns. 24, the default, is the narrowest Claude Code opens a docked pane; a width you drag the pane to wins.",
+      "default": 24,
+      "min": 24,
+      "max": 120
     }
   }
 }

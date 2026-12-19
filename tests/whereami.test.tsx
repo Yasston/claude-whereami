@@ -1,5 +1,6 @@
 import type { CommandRunResult } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 
 const COMPOSE = {
   model: 'm',
@@ -174,13 +175,33 @@ test('where the prompt is dropped, the steps wait for the next message', async (
   expect(prompts.length).toBeLessThanOrEqual(1)
 })
 
-test('no pane opens, and the three commands and the tool are registered', async ($, on) => {
-  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
-  const opened: string[] = []
+// Stands for the engine at session start, with these surfaces attached: records
+// the panes opened and the themes set.
+const startWith = async (
+  $: Engine,
+  on: TestOn,
+  surfaces: readonly ('terminal' | 'desktop')[],
+) => {
+  const opened: unknown[] = []
+  const themes: unknown[] = []
+  on('session.surfaces', () => ({ value: surfaces }))
   on('ui.open', (_, e) => {
-    opened.push(e.id)
+    opened.push(e)
     return { value: { isPlaced: true } }
   })
+  on('theme.set', (_, e) => {
+    themes.push(e)
+    return { value: { isDrawn: true, requestId: 'backdrop' } }
+  })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('tool.register', (_, e) => ({ value: { tool: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start(START)
+  return { opened, themes }
+}
+
+test('the three commands and the tool are registered', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
   const registered: string[] = []
   on('command.register', (_, e) => {
     registered.push(e.name)
@@ -192,12 +213,126 @@ test('no pane opens, and the three commands and the tool are registered', async 
     return { value: { tool: e.name } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(START)
   const result = await $.command.run({ ...RUN, command: 'whereami' })
   expect(result.text).toContain('CLOUD container (runner-abc)')
-  expect(opened).toEqual([])
   expect(registered).toEqual(['whereami', 'go-local', 'go-cloud'])
   expect(tools).toEqual(['command'])
+})
+
+test('the pane opens, small, where the desktop app draws, and sets the strip', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  const { opened, themes } = await startWith($, on, ['desktop'])
+  expect(opened).toEqual([
+    expect.objectContaining({ id: 'whereami', title: 'Where am I', placement: 'widget', columns: 24 }),
+  ])
+  expect(themes).toEqual([expect.objectContaining({ backdrop: { scene: 'strip', glass: false } })])
+})
+
+test('the pane opens as wide as the setting says', { options: { paneWidth: 40 } }, async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const { opened } = await startWith($, on, ['desktop'])
+  expect(opened).toEqual([expect.objectContaining({ id: 'whereami', columns: 40 })])
+})
+
+test('in a terminal no pane opens', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const { opened } = await startWith($, on, ['terminal'])
+  expect(opened).toEqual([])
+})
+
+test('the pane opens when the desktop app attaches later', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  const surfaces: ('terminal' | 'desktop')[] = []
+  on('session.attach', (_, e) => ({ clientId: e.clientId }))
+  const { opened } = await startWith($, on, surfaces)
+  expect(opened).toEqual([])
+  surfaces.push('desktop')
+  await $.session.attach({ surface: 'desktop', clientId: 'page-1' })
+  expect(opened).toEqual([expect.objectContaining({ id: 'whereami' })])
+})
+
+const PANE = {
+  plugin: 'whereami',
+  component: 'Pane',
+  requestId: 'whereami',
+  props: {
+    title: 'Where am I',
+    isFocused: false,
+    bodyColumns: 33,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 31 },
+    view: {},
+  },
+} as const
+
+test('in the cloud the pane says CLOUD, links the session in amber, and fills /go-local', async ($, on) => {
+  mock.env(on, {
+    HOSTNAME: 'runner-abc',
+    CLAUDE_CODE_REMOTE: 'true',
+    CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbC',
+  })
+  const filled: string[] = []
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: '☁ CLOUD container' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '(runner-abc)' })).toBeDefined()
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://claude.ai/code/session_01AbC')
+  expect((await ui.find({ type: 'Text', text: 'Open this session' }))?.props.color).toBe('#b45309')
+  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go local')
+  await ui.press({ key: 'go' })
+  expect(filled).toEqual(['/go-local'])
+  await ui.unmount()
+})
+
+test('on the laptop the pane says LOCAL and offers Go cloud, with no link off Remote Control', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: '💻 LOCAL on' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'my-laptop' })).toBeDefined()
+  expect(await ui.find({ type: 'Link' })).toBeUndefined()
+  expect((await ui.find({ type: 'Button', key: 'go' }))?.props.label).toBe('Go cloud')
+  await ui.unmount()
+})
+
+const BACKDROP = {
+  plugin: 'whereami',
+  component: 'Backdrop',
+  props: { scene: 'strip', plugin: 'whereami', glass: false },
+} as const
+
+test('the strip is half-transparent amber in the cloud', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'runner-abc', CLAUDE_CODE_REMOTE: 'true' })
+  const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' })
+  const source = String((await ui.find({ type: 'Svg' }))?.props.source)
+  expect(source).toContain('fill="#b45309"')
+  expect(source).toContain('fill-opacity="0.5"')
+  await ui.unmount()
+})
+
+test('the strip is green on the laptop', async ($, on) => {
+  mock.env(on, { HOSTNAME: 'my-laptop' })
+  const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' })
+  expect(String((await ui.find({ type: 'Svg' }))?.props.source)).toContain('fill="#15803d"')
+  await ui.unmount()
+})
+
+test('another mod\'s scene is left to it', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>theirs</Text>
+  })
+  const ui = await $.ui.mount({
+    ...BACKDROP,
+    props: { ...BACKDROP.props, plugin: 'other' },
+    surface: 'desktop',
+  })
+  expect(await ui.find({ type: 'Svg' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'theirs' })).toBeDefined()
+  await ui.unmount()
 })
 
 test('in the cloud, a thread title gets the cloud mark, once', async ($, on) => {

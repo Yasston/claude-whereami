@@ -9,7 +9,8 @@ None.
 ## Decided
 
 - **Q-01 (2026-12-19) Remove the side pane.** "Today the mod has two ways of showing "where we
-  are": a band on top of the prompt input box, and a side pane. Remove the side pane." (#2)
+  are": a band on top of the prompt input box, and a side pane. Remove the side pane." (#2).
+  Replaced by Q-10: the new pane is a small docked one
 - **Q-02 (2026-12-19) Add `/go-cloud`, the inverse of `/go-local`.** "develop a command, similar
   to the "go-local", but that does the inverse: takes a local session in Claude cloud online" (#3)
 - **Q-03 (2026-12-19) `/go-cloud` in a terminal gives a line to paste.** Picked "Paste line, like
@@ -28,3 +29,17 @@ None.
 - **Q-09 (2026-12-19) Claude answers WhereAmI commands sent to a project thread as messages.**
   Picked "Let Claude answer them": a message that is only `/whereami`, `/go-local` or `/go-cloud`
   gets the command's answer through the mod's `command` tool (#9)
+- **Q-10 (2026-12-19) A small docked pane comes back, with a light strip under the reply box.**
+  The pane a throwaway mod drew in a cloud thread: "much better than the pane I previously had
+  [...] Keep it and add some more info in it"; the old one "was much bigger and annoying". The
+  strip: "color only the bottom part [...] with a lighter touch, maybe add some transparency".
+  "Make it run on both. Light half transparent green for the LOCAL". "Add the session link in the
+  side pane for cloud session (and use the same color obviously). Ok for the button in [...] the
+  side pane only"
+- **Q-11 (2026-12-19) What the pane shows next.** From a list of nine: "All of them except 9. Add
+  also after 7 (or included in 7's block), if there any reminders set". So: the branch, uncommitted
+  changes and whether the work is pushed; the disk footprint (the repository's folder and Claude's
+  own files for the project); context used, model and effort; the 5-hour and weekly usage limits
+  with reset times; the session's cost and duration; the branch's PR and its checks; running
+  agents, background tasks and reminders; in the cloud, the container's disk use and uptime. Not
+  Claude Code's version

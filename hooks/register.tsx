@@ -1,4 +1,4 @@
-import type { CommandRunResult, EngineInterface, Register } from 'claude-code'
+import type { CommandRunResult, Elements, EngineInterface, Register } from 'claude-code'
 
 import {
   cloudTitle,
@@ -13,6 +13,7 @@ import {
   statusText,
 } from './place'
 import type { Place } from './place'
+import { placeColor, stripScene } from './strip'
 
 // Cloud sessions set CLAUDE_CODE_REMOTE=true and name themselves in
 // CLAUDE_CODE_REMOTE_SESSION_ID; a local session, Remote Control included,
@@ -217,11 +218,53 @@ const answerCommand = async (
   return { text, steps: GO_LOCAL_STEPS }
 }
 
+// The Where am I pane, docked beside a project thread in the desktop app. A
+// terminal has the band and the status line, so the pane opens only where the
+// desktop app draws; it asks for the small widget seat where the app has one,
+// as many columns wide as the setting says: by default the narrowest dock, 24.
+const PANE = 'whereami'
+const PANE_MIN_COLUMNS = 24
+
+// The place in two rows, white on its color's ground: the band's left, the pane's head.
+const placeRows = ({ Box, Text }: Pick<Elements['desktop'], 'Box' | 'Text'>, p: Place) => {
+  const [where, machine] = labelRows(p)
+  return (
+    <Box flexDirection="column">
+      <Text color="#ffffff" weight="semibold">{where}</Text>
+      <Text color="#ffffff" weight="semibold">{machine}</Text>
+    </Box>
+  )
+}
+
+const openPane = async ($: EngineInterface, columns: number): Promise<void> => {
+  try {
+    if (!(await $.session.surfaces()).includes('desktop')) return
+    const opened = await $.ui.open({ id: PANE, title: 'Where am I', placement: 'widget', columns })
+    if (!opened.isPlaced) $.ui.log(`pane not placed: ${opened.reason}`, { to: 'debug' })
+  } catch (error) {
+    $.ui.log(`pane not opened: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+  }
+}
+
+// The strip is the session's backdrop, which a cloud thread's panel draws
+// though it draws no band (anthropics/claude-code#115613). A backdrop is the
+// whole theme: another mod's theme would replace it.
+const STRIP = 'strip'
+
+const setStrip = async ($: EngineInterface): Promise<void> => {
+  try {
+    await $.theme.set({ backdrop: { scene: STRIP, glass: false } })
+  } catch (error) {
+    $.ui.log(`strip not set: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+  }
+}
+
 export const register: Register = (on, options) => {
   const root = typeof options.workspaceRoot === 'string' && options.workspaceRoot !== ''
     ? options.workspaceRoot
     : '$HOME/dev'
   const workspaces = typeof options.workspaces === 'string' ? options.workspaces : ''
+  const paneColumns = typeof options.paneWidth === 'number' ? options.paneWidth : PANE_MIN_COLUMNS
   on('session.start', async ($, e, next) => {
     const p = await getPlace($)
     await $.command.register({
@@ -252,7 +295,15 @@ export const register: Register = (on, options) => {
     })
     await refreshRemoteControl($)
     if (!p.isCloud) $.clock.every(REFRESH_MS, () => void refreshRemoteControl($))
+    await setStrip($)
+    await openPane($, paneColumns)
     return next(e)
+  })
+
+  on('session.attach', async ($, e, next) => {
+    const attached = await next(e)
+    if (e.surface === 'desktop') await openPane($, paneColumns)
+    return attached
   })
 
   on('command.run', { command: 'remote-control' }, async ($, e, next) => {
@@ -309,19 +360,16 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const p = await getPlace($)
-    const { Box, Link, Text } = $.ui.resolve(e)
-    const color = p.isCloud ? '#b45309' : '#15803d'
-    const [where, machine] = labelRows(p)
+    const ui = $.ui.resolve(e)
+    const { Box, Link, Text } = ui
+    const color = placeColor(p.isCloud)
     const link = sessionLink(p.sessionId ?? bridgeId)
     const hint = p.isCloud
       ? '/go-local to move to your machine'
       : `${remoteControlLabel(bridgeId !== null)} · /go-cloud to move to cloud`
     return (
       <Box backgroundColor={color} paddingX={1} gap={2}>
-        <Box flexDirection="column">
-          <Text color="#ffffff" weight="semibold">{where}</Text>
-          <Text color="#ffffff" weight="semibold">{machine}</Text>
-        </Box>
+        {placeRows(ui, p)}
         <Box flexDirection="column" flexShrink={1}>
           <Text color="#ffffff">{hint}</Text>
           {link === null ? null : (
@@ -332,5 +380,41 @@ export const register: Register = (on, options) => {
         </Box>
       </Box>
     )
+  })
+
+  // The pane: the place on its color, the session's link in the same color,
+  // and the button that puts /go-local or /go-cloud in the reply box.
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const p = await getPlace($)
+    const ui = $.ui.resolve(e)
+    const { Box, Button, Link, Text } = ui
+    const color = placeColor(p.isCloud)
+    const link = sessionLink(p.sessionId ?? bridgeId)
+    const command = p.isCloud ? '/go-local' : '/go-cloud'
+    return (
+      <Box flexDirection="column" gap="sm">
+        <Box backgroundColor={color} paddingX={1}>{placeRows(ui, p)}</Box>
+        {link === null ? null : (
+          <Link href={link}>
+            <Text color={color} underline>Open this session</Text>
+          </Link>
+        )}
+        <Button
+          key="go"
+          label={p.isCloud ? 'Go local' : 'Go cloud'}
+          onPress={() => $.prompt.fill({ text: command, mode: 'replace' })}
+        />
+      </Box>
+    )
+  })
+
+  // The strip, where the theme names it; another mod's scene is left alone.
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if (e.props.plugin !== 'whereami' || e.props.scene !== STRIP) return next(e)
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
+    const { Svg } = $.ui.resolve(e)
+    const isCloud = (await getPlace($)).isCloud
+    const alt = isCloud ? 'An amber strip: cloud' : 'A green strip: your machine'
+    return <Svg source={stripScene(placeColor(isCloud))} alt={alt} />
   })
 }

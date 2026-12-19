@@ -13,6 +13,19 @@ session, or one on your machine while Remote Control is on. The link opens the s
 in place in the desktop app, which is the only way into a project thread's session there. The
 status line shows the place and Remote Control, and `/whereami` prints all of it.
 
+## The pane and the strip, in the desktop app
+
+Where the desktop app draws, WhereAmI docks a small **Where am I** pane beside the session: the
+place on its color, the session's link in the same color, and a **Go local** or **Go cloud**
+button that puts the command in the reply box. Under the reply box, a thin, half-transparent
+strip takes the same color: amber in the cloud, green on your machine. The pane opens 24
+columns wide, the narrowest Claude Code docks a pane; the **Pane width** setting (in the plugin's
+settings) opens it wider. A width you drag it to wins.
+
+A project's thread that runs in the cloud draws no band (anthropics/claude-code#115613), but it
+draws the pane and the strip. The strip is the session's backdrop, which is the whole theme: a
+theme from another plugin replaces it.
+
 ## Cloud threads in a project
 
 In a project's thread that runs in the cloud, the thread's title starts with **☁**, so the
