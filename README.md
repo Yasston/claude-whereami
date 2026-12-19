@@ -68,8 +68,11 @@ WhereAmI doesn't keep the cache warm itself: [cache-tax](https://github.com/kara
 claude.ai account (marketplace `karanb192/claude-code-mods`, plugin `cache-tax`) so it loads in
 every session, cloud threads included. Where it is loaded, the pane shows **Keep warm
 (cache-tax)** with a button that runs its `/keepwarm` (6 hours) or `/keepwarm off` for you, which
-also works in a cloud project thread, where a typed slash command never runs. Each of its pings
-counts against your usage limits; the session must stay open for them to run.
+also works in a cloud project thread, where a typed slash command never runs. Below it, a
+folding **cache-tax** section shows all cache-tax reports: keep-warm and its time left,
+always, what it does after a cold write, how it treats a cold message, the cache, the cold
+writes and this break's pings. Each of its pings counts against your usage limits; the session
+must stay open for them to run.
 
 cache-tax also guards a cold send. When the cache has lapsed in a long conversation (50k tokens
 or more), it asks before your next message goes out, with what re-reading the conversation would
