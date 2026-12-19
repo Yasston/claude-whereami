@@ -49,7 +49,9 @@ None.
   other per-plugin count exists)
 - **Q-13 (2026-12-19) The pane shows the band's hint, not a button; the skills used go under
   their plugins.** "Please remove the Go Local and Go cloud buttons, leave the hint that was
-  previously displayed next to where the session is running (the colored band)." "can you also
+  previously displayed next to where the session is running (the colored band)." Then: "Put the
+  hint really inside the the band, like it appears on the band above the prompt window in local
+  threads." "can you also
   show me, under plugins, the skills used (and their consumption if possible...)". No button to
   turn a plugin off: Claude advised against it (turning one off leaves it loaded until the
   session restarts, and a cloud container loses the setting)
