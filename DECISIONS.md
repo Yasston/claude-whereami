@@ -112,3 +112,5 @@ None.
 - **Q-20 (2026-12-19) Agents, tasks and reminders folds too.** "Make the Agents, tasks and
   reminders section also collapsible. When the section is closed, it should report a count of
   all."
+- **Q-21 (2026-12-24) Storage is one section again, its places inside.** "Can you regroup them
+  into one please, even if the subsections are themselves collapsible"
