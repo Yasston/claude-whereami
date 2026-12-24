@@ -46,13 +46,15 @@ nothing to show:
   Code's own count, as `/context` makes it, estimated locally). Under each plugin, the skills
   Claude used in the session, each with an estimate of the tokens its text added (about four
   characters a token)
-- **On this container** or **On this laptop** (folds; closed, it shows the total): the
-  repository's folder, and what Claude keeps for the project there, every session of it: the
-  conversations (with subagents' and saved tool output), the checkpoints of files Claude edited,
-  the uploads, and the temporary folders. Under it, the other place, which holds none of this
-  session's files (0 KB)
-- **Project files (shared)**, in a project thread: the project's shared folder, which claude.ai
-  keeps and every thread of the project mounts
+- **Storage footprint** (folds; closed, it shows what is here and what is shared), one
+  subsection a place, each folding with its size:
+  - **On this container** or **On this laptop**: the repository's folder, and what Claude keeps
+    for the project there, every session of it: the conversations (with subagents' and saved
+    tool output), the checkpoints of files Claude edited, the uploads, and the temporary folders
+  - **On your laptop** or **On a cloud container**: the other place, which holds none of this
+    session's files (0 KB)
+  - **Project files (shared)**, in a project thread: the project's shared folder, which
+    claude.ai keeps and every thread of the project mounts
 
 It reads the quick facts every half minute and after each turn, and the pull request, the
 storage and the plugins every two minutes, only while the desktop app draws.

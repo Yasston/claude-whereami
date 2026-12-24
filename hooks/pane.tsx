@@ -149,13 +149,17 @@ export const factSections = (ui: Ui, f: Facts, isCloud: boolean, now: number, fo
       ...STORAGE.filter(([key]) => s[key] > 0).map(([key, name]) => line(`${name} ${size(s[key])}`)),
     ]
     const total = (s.repo ?? 0) + STORAGE.reduce((sum, [key]) => sum + s[key], 0)
-    // What this session keeps is all where it runs; the other place holds none of it.
+    // One section, a subsection a place: what this session keeps is all where it runs, the
+    // other place holds none of it, and the shared folder is the project's (Q-19, Q-21).
     const [here, there] = isCloud ? ['On this container', 'On your laptop'] : ['On this laptop', 'On a cloud container']
-    sections.push(folding(ui, here, size(total), rows, fold))
-    sections.push(section(ui, there, [line(`${size(0)} · none of this session`)]))
-    if (s.projectFiles !== null) {
-      sections.push(section(ui, 'Project files (shared)', [line(`${size(s.projectFiles)} · every thread of the project`)]))
-    }
+    const shared = s.projectFiles
+    sections.push(folding(ui, 'Storage footprint', [`${size(total)} here`, ...(shared === null ? [] : [`${size(shared)} shared`])].join(' · '), [
+      <Box flexDirection="column" paddingLeft={1} key="places">
+        {folding(ui, here, size(total), rows, fold)}
+        {folding(ui, there, size(0), [line('None of this session')], fold)}
+        {shared === null ? null : folding(ui, 'Project files (shared)', size(shared), [line('Every thread of the project')], fold)}
+      </Box>,
+    ], fold))
   }
   return sections.filter((s): s is RenderNode => s !== null)
 }

@@ -412,13 +412,19 @@ test('in the cloud the pane shows git, the PR, context, limits, cost, work, plug
   // The plugins and the storage fold, closed at first, their totals on the button.
   for (const text of [
     '▸ Git', ' · feature/x · 3 changed · 2 to push',
-    '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ On this container', ' · 14 MB',
-    'On your laptop', '0 KB · none of this session', 'Project files (shared)', '17 MB · every thread of the project',
+    '▸ Plugins', ' · 1 loaded · 3.1k tokens', '▸ Storage footprint', ' · 14 MB here · 17 MB shared',
     '▸ Agents, tasks and reminders', ' · 1 agent · 1 task · 2 reminders',
   ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'finance · 3.1k' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'Branch feature/x' })).toBeUndefined()
-  for (const key of ['fold:Git', 'fold:Plugins', 'fold:On this container', 'fold:Agents, tasks and reminders']) await ui.press({ key })
+  for (const key of ['fold:Git', 'fold:Plugins', 'fold:Storage footprint', 'fold:Agents, tasks and reminders']) await ui.press({ key })
+  // Storage opens on its places, each folded with its size.
+  for (const text of [
+    '▸ On this container', ' · 14 MB', '▸ On your laptop', ' · 0 KB', '▸ Project files (shared)', ' · 17 MB',
+  ]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Repository 1.4 MB' })).toBeUndefined()
+  for (const key of ['fold:On this container', 'fold:On your laptop', 'fold:Project files (shared)']) await ui.press({ key })
+  for (const text of ['None of this session', 'Every thread of the project']) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   for (const text of [
     'acme/app', 'Branch feature/x', 'Upstream origin/feature/x', '2 to push',
     '1 staged · 1 modified · 1 untracked', '1 stash', 'Last commit abc1234 · 3 h 2 min ago', 'Fix the export button',
@@ -453,7 +459,7 @@ test('on the laptop outside a repository, the pane leaves out git, the disk and 
   await startWith($, on, ['desktop'])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: 'Git' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^On |Project files/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Storage footprint/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^Container up/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: ' · none' })).toBeDefined()
   await ui.unmount()
